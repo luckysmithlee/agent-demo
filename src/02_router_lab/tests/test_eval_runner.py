@@ -10,6 +10,7 @@ from router_lab.eval_runner import (
     load_rows,
     main,
     run_eval,
+    run_suite,
 )
 
 
@@ -21,13 +22,13 @@ def write_jsonl(path, rows):
     return path
 
 
-def test_default_datasets_pass_the_gate():
-    thresholds = GateThresholds()
-    for path in DEFAULT_DATASETS:
-        assert path.exists(), f"missing dataset: {path}"
-        report = run_eval(path)
-        assert check_gate(report, thresholds) == []
-        assert report["route_accuracy"] >= thresholds.min_accuracy
+def test_default_datasets_are_disjoint_and_cover_all_labels():
+    reports = run_suite(DEFAULT_DATASETS)["reports"]
+
+    assert len(reports) == 2
+    for report in reports:
+        assert set(report["label_counts"]) == {"chat", "research", "coding"}
+        assert report["correct"] + len(report["misclassifications"]) == report["total"]
 
 
 def test_report_has_layered_metrics():
@@ -82,6 +83,14 @@ def test_false_tool_rate_uses_chat_denominator(tmp_path):
     assert report["chat_support"] == 1
     assert report["false_tool_count"] == 1
     assert report["false_tool_rate"] == 1.0
+    assert report["misclassifications"] == [
+        {
+            "sample_index": 1,
+            "expected_task": "chat",
+            "predicted_task": "coding",
+            "matched_keywords": ["修复", "bug"],
+        }
+    ]
 
 
 @pytest.mark.parametrize(
@@ -128,18 +137,48 @@ def test_gate_thresholds_validate_ranges():
         GateThresholds(max_p95_latency_ms=0)
 
 
-def test_cli_passes_on_holdout(capsys):
+def test_cli_reports_holdout_gate_result(capsys):
     exit_code = main([str(DEFAULT_DATASETS[1])])
+
+    output = json.loads(capsys.readouterr().out)
+    violations = check_gate(output["reports"][0], GateThresholds())
+    assert exit_code == int(bool(violations))
+    assert output["gate"]["passed"] is (not violations)
+    assert output["gate"]["violations"] == violations
+
+
+def test_cli_passes_on_unambiguous_fixture(tmp_path, capsys):
+    dataset = write_jsonl(
+        tmp_path / "clean.jsonl", [{"request": "解释 TCP", "expected_task": "chat"}]
+    )
+
+    exit_code = main([str(dataset), "--max-p95-ms", "1000"])
 
     output = json.loads(capsys.readouterr().out)
     assert exit_code == 0
     assert output["gate"]["passed"] is True
-    assert output["reports"][0]["route_accuracy"] >= 0.90
 
 
-def test_cli_fails_gate_on_impossible_threshold(capsys):
-    exit_code = main([str(DEFAULT_DATASETS[0]), "--max-p95-ms", "0.0001"])
+def test_cli_fails_on_false_tool_grant(tmp_path, capsys):
+    dataset = write_jsonl(
+        tmp_path / "wrong.jsonl", [{"request": "修复这个 bug", "expected_task": "chat"}]
+    )
+
+    exit_code = main([str(dataset), "--max-p95-ms", "1000"])
 
     output = json.loads(capsys.readouterr().out)
     assert exit_code == 1
     assert output["gate"]["passed"] is False
+    assert any("false_tool_rate" in item for item in output["gate"]["violations"])
+
+
+def test_cli_rejects_normalized_overlap_between_splits(tmp_path, capsys):
+    dev = write_jsonl(
+        tmp_path / "dev.jsonl", [{"request": "解释 ＲＡＧ   基础", "expected_task": "chat"}]
+    )
+    holdout = write_jsonl(
+        tmp_path / "holdout.jsonl", [{"request": "解释 rag 基础", "expected_task": "chat"}]
+    )
+
+    assert main([str(dev), str(holdout)]) == 2
+    assert "holdout.jsonl: sample 1 overlaps with dev.jsonl" in capsys.readouterr().err

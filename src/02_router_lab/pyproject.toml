@@ -9,6 +9,7 @@ description = "Single-agent routing experiments for AI agents."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
+  "agent-common",
     "openai>=1.0",
     "pydantic>=2.5,<3",
     "python-dotenv>=1.0",
@@ -21,6 +22,9 @@ dev = [
 
 [project.scripts]
 router-eval = "router_lab.eval_runner:main"
+
+[tool.uv.sources]
+agent-common = { path = "../..", editable = true }
 
 [tool.setuptools]
 package-dir = {"" = "src"}

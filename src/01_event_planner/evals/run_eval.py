@@ -21,20 +21,47 @@ def run_eval(path: Path = CASES_PATH) -> dict:
         costs = plan["预算明细（元）"]
         actual = {
             "event_time": plan["时间"],
-            "candidate_sources": [candidate["依据"] for candidate in candidates],
+            "attendance": plan["预计人数"],
+            "budget_limit_yuan": plan["预算上限（元）"],
+            "candidate_evidence": [
+                {
+                    "name": candidate["场地"],
+                    "capacity": candidate["容量"],
+                    "fee_yuan": candidate["场地费（元）"],
+                    "available": candidate["档期可用"],
+                    "source": candidate["依据"],
+                }
+                for candidate in candidates
+            ],
             "candidate_statuses": [candidate["判断"] for candidate in candidates],
+            "candidate_totals_yuan": [candidate["预计总额（元）"] for candidate in candidates],
             "selected_venue": plan["拟选场地"],
-            # 场地费用待确认时，茶歇等已知支出只是整场预算的一部分。
-            "estimated_total_yuan": None if costs["场地"] is None else sum(costs.values()),
+            "budget_breakdown": costs,
+            "missing_draft_sections": [
+                section for section in ("主题", "议程", "分工", "风险") if not plan.get(section)
+            ],
             "publish_approval": plan["发布审批"],
             "proposed_actions": plan["拟提交审批的操作"],
         }
-        expected = {
-            **case["expected"],
+        expected = case["expected"].copy()
+        selected_fee = expected.pop("selected_fee_yuan")
+        expected |= {
             "event_time": case["event_time"],
-            "candidate_sources": [venue.source for venue in venues],
+            "attendance": 100,
+            "budget_limit_yuan": 2500,
+            "candidate_evidence": case["venues"],
+            "budget_breakdown": {
+                "茶歇": 600,
+                "物料": 200,
+                "应急预留": 300,
+                "场地": selected_fee,
+            },
+            "missing_draft_sections": [],
         }
-        failed_fields = [field for field, value in actual.items() if value != expected[field]]
+        failed_fields = [
+            field for field in actual | expected
+            if field not in actual or field not in expected or actual[field] != expected[field]
+        ]
         results.append({"id": case["id"], "failed_fields": failed_fields})
 
     if not results:

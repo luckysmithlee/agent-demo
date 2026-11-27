@@ -136,11 +136,15 @@ def _p95(values: list[float]) -> float:
 
 def run_eval(path: Path = DEFAULT_DATASETS[0]) -> dict:
     """评估一个数据集，返回准确率、误触发率、时延及分类明细。"""
-    router = RuleBasedRouter()
-    rows = load_rows(path)
-    stats = DatasetStats()
+    return _evaluate_rows(path, load_rows(path))
 
-    for row in rows:
+
+def _evaluate_rows(path: Path, rows: list[dict[str, str]]) -> dict:
+    router = RuleBasedRouter()
+    stats = DatasetStats()
+    misclassifications = []
+
+    for sample_index, row in enumerate(rows, 1):
         expected = row["expected_task"]
         started_ns = perf_counter_ns()
         result = router.route(row["request"])
@@ -156,6 +160,15 @@ def run_eval(path: Path = DEFAULT_DATASETS[0]) -> dict:
                 stats.false_tool_count += 1
         if predicted == expected:
             stats.correct += 1
+        else:
+            misclassifications.append(
+                {
+                    "sample_index": sample_index,
+                    "expected_task": expected,
+                    "predicted_task": predicted,
+                    "matched_keywords": list(result.matched_keywords),
+                }
+            )
 
         bucket = stats.confidence_buckets[_confidence_bucket(result.confidence)]
         bucket[0] += 1
@@ -188,6 +201,7 @@ def run_eval(path: Path = DEFAULT_DATASETS[0]) -> dict:
         },
         "per_class": _per_class_metrics(stats.confusion),
         "confusion_matrix": stats.confusion,
+        "misclassifications": misclassifications,
         "label_counts": dict(Counter(row["expected_task"] for row in rows)),
         "cost_usd": 0.0,
     }
@@ -215,7 +229,19 @@ def check_gate(report: dict, thresholds: GateThresholds) -> list[str]:
 
 
 def run_suite(paths: Iterable[Path]) -> dict:
-    reports = [run_eval(path) for path in paths]
+    """运行跨数据集评测，拒绝归一化后重复的请求。"""
+    reports = []
+    owners: dict[str, Path] = {}
+    for path in paths:
+        rows = load_rows(path)
+        for sample_index, row in enumerate(rows, 1):
+            normalized = normalize_text(row["request"])
+            if normalized in owners:
+                raise DatasetError(
+                    f"{path.name}: sample {sample_index} overlaps with {owners[normalized].name}"
+                )
+            owners[normalized] = path
+        reports.append(_evaluate_rows(path, rows))
     return {"reports": reports}
 
 
@@ -244,7 +270,7 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     try:
-        reports = [run_eval(path) for path in paths]
+        reports = run_suite(paths)["reports"]
     except (DatasetError, OSError) as exc:
         print(f"eval failed: {exc}", file=sys.stderr)
         return 2

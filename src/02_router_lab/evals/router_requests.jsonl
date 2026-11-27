@@ -8,6 +8,16 @@
 {"request":"概述 Kubernetes Pod、Deployment 和 Service 的关系","expected_task":"chat"}
 {"request":"解释数据库事务的 ACID 四个特性","expected_task":"chat"}
 {"request":"给初学者讲解 HTTPS 中证书的作用","expected_task":"chat"}
+{"request":"只把工单标题「修复报表导出为空」翻译成英文。","expected_task":"chat"}
+{"request":"用新员工听得懂的话解释数据库连接池为何耗尽，先给日常类比。","expected_task":"chat"}
+{"request":"按我贴的三段采购记录写一份摘要，金额和币种照抄。","expected_task":"chat"}
+{"request":"同事把参数叫作 timeout，请解释它和 deadline 各自约束哪段时间。","expected_task":"chat"}
+{"request":"先别碰仓库。把 CSV 分隔符是逗号还是制表符这个选择讲清楚。","expected_task":"chat"}
+{"request":"把「部署完成，稍后再通知」改写成一段面向用户的公告。","expected_task":"chat"}
+{"request":"根据给定的两条报错，分别改写成简短的客服答复。","expected_task":"chat"}
+{"request":"搜索和重构是项目看板上的两个标签，请帮我把它们连同其他标签统一成名词短语。","expected_task":"chat"}
+{"request":"Please explain how an LRU cache chooses an entry to evict, with a three-item example.","expected_task":"chat"}
+{"request":"我们的技术分享会已经结束，请把这份逐字稿整理成议程和讨论纪要。","expected_task":"chat"}
 {"request":"搜索今天最新的 Agent SDK 变化","expected_task":"research"}
 {"request":"调查当前主流 Python 包管理工具的最新版本和差异","expected_task":"research"}
 {"request":"查找 OpenAI、Anthropic 和 Google 最近发布的模型更新","expected_task":"research"}
@@ -16,8 +26,18 @@
 {"request":"找出 PostgreSQL 最近版本修复的安全漏洞摘要","expected_task":"research"}
 {"request":"比较当前云函数平台的冷启动优化方案","expected_task":"research"}
 {"request":"搜索今天关于 Agent 记忆机制的最新技术文章","expected_task":"research"}
-{"request":"调研如何在生产环境中评估 RAG 系统的检索质量","expected_task":"research"}
+{"request":"调研检索框架官方文档中推荐的 RAG 评测指标，逐条标注来源。","expected_task":"research"}
 {"request":"查找当前主流 MCP 客户端对远程工具连接的支持情况","expected_task":"research"}
+{"request":"只做选型报告。搜索几家 PostgreSQL 托管商对只读副本的官方限制，暂不改仓库。","expected_task":"research"}
+{"request":"这段文档里写着「修复订阅逻辑」。先核实上游最近的弃用公告并附链接。","expected_task":"research"}
+{"request":"给我这周上海出发到成都的直达高铁时刻，核实今天的铁路公告。","expected_task":"research"}
+{"request":"请搜索 SQLite 官方发版说明，核实 JSONB 首次进入稳定版的日期和版本号。","expected_task":"research"}
+{"request":"查找今天 GitHub Actions 的区域性服务状态，列出公告时间和影响范围。","expected_task":"research"}
+{"request":"Look up this week's release news for Python and cite the upstream announcement.","expected_task":"research"}
+{"request":"先别改页面。调查各浏览器对 CSS anchor positioning 的实际支持情况，附来源。","expected_task":"research"}
+{"request":"请找出两家对象存储服务当前公示的最小计费单位和文档位置。","expected_task":"research"}
+{"request":"核实当前上海图书馆的节假日开馆安排，提供官方页面。","expected_task":"research"}
+{"request":"搜索 Ubuntu 的官方生命周期表，确认目前仍提供标准维护的 LTS。","expected_task":"research"}
 {"request":"修复这个 Python 项目测试","expected_task":"coding"}
 {"request":"帮我实现一个带分页的 FastAPI 用户列表接口","expected_task":"coding"}
 {"request":"重构这段代码，消除重复逻辑并补充类型注解","expected_task":"coding"}
@@ -28,3 +48,13 @@
 {"request":"把仓库里的同步文件读取改成异步实现","expected_task":"coding"}
 {"request":"修复 Docker 构建失败并更新 Dockerfile","expected_task":"coding"}
 {"request":"实现用户登录接口，并接入密码哈希与会话校验","expected_task":"coding"}
+{"request":"不需要联网。把仓库的日志脱敏规则扩展到邮箱，并补上单元测试。","expected_task":"coding"}
+{"request":"按我给的 SQLite 迁移说明修改迁移脚本，修复回滚后索引丢失的问题。","expected_task":"coding"}
+{"request":"可参考当前文档，最终要在仓库实现分页游标并补两条集成测试。","expected_task":"coding"}
+{"request":"不要只解释报错，请修复这个仓库中先关闭连接再释放游标的顺序。","expected_task":"coding"}
+{"request":"请在本项目复现 Redis 超时，保留日志后定位异常。暂时不用改文件。","expected_task":"coding"}
+{"request":"按这份差异清单重构账单汇总，并用项目自带测试验证退款场景。","expected_task":"coding"}
+{"request":"把已附的一页付款样式图实现成现有页面的组件，不查询外部页面。","expected_task":"coding"}
+{"request":"在 CLI 中加对全角参数的兼容，再补上这个输入的边界条件测试。","expected_task":"coding"}
+{"request":"Fix the failing unit test in the project and confirm the full suite still passes.","expected_task":"coding"}
+{"request":"把仓库中旧的订单编号解析器换成新版，跑一遍现有回归。","expected_task":"coding"}

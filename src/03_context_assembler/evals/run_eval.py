@@ -15,13 +15,29 @@ def run_eval(path: Path = CASES_PATH) -> dict:
         if not line.strip():
             continue
         case = json.loads(line)
-        fragments = [
-            ContextFragment(**fragment) if isinstance(fragment, dict) else fragment
-            for fragment in case["fragments"]
-        ]
-        context = assemble_context(
-            case["instructions"], case["request"], fragments, case["max_chars"]
-        )
+        expected_error = case.get("expected_error")
+        result = {"id": case["id"], "failed_fields": []}
+        try:
+            fragments = [
+                ContextFragment(**fragment) if isinstance(fragment, dict) else fragment
+                for fragment in case["fragments"]
+            ]
+            context = assemble_context(
+                case["instructions"], case["request"], fragments, case["max_chars"]
+            )
+        except ValueError as exc:
+            # 核对具体错误，避免把无关的校验失败误判为通过。
+            error = {"type": type(exc).__name__, "message": str(exc)}
+            result["error"] = error
+            if error != expected_error:
+                result["failed_fields"] = ["error"]
+            results.append(result)
+            continue
+        if expected_error is not None:
+            result["failed_fields"] = ["error"]
+            results.append(result)
+            continue
+
         actual = {
             "instructions": context.instructions,
             "request": context.request,
@@ -37,8 +53,8 @@ def run_eval(path: Path = CASES_PATH) -> dict:
             "request": case["request"],
             "max_chars": case["max_chars"],
         }
-        failed_fields = [field for field, value in actual.items() if value != expected[field]]
-        results.append({"id": case["id"], "failed_fields": failed_fields})
+        result["failed_fields"] = [field for field, value in actual.items() if value != expected[field]]
+        results.append(result)
 
     if not results:
         raise ValueError("评测集至少需要一个案例")

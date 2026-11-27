@@ -8,6 +8,17 @@ resolution-markers = [
 ]
 
 [[package]]
+name = "agent-common"
+version = "0.1.0"
+source = { editable = "../../" }
+dependencies = [
+    { name = "python-dotenv" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "python-dotenv", specifier = ">=1.0" }]
+
+[[package]]
 name = "annotated-types"
 version = "0.8.0"
 source = { registry = "https://pypi.org/simple" }
@@ -44,7 +55,7 @@ name = "exceptiongroup"
 version = "1.3.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "typing-extensions", marker = "python_full_version < '3.13'" },
+    { name = "typing-extensions", marker = "python_full_version < '3.11'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/85/ac/f882fe3234606340c8729372da0fb98c634b97a560c9d375d9afea21496b/exceptiongroup-1.3.2.tar.gz", hash = "sha256:ca82e69f0cb535fbde934885744b67669a3efddd50fe7bc00d3398839fcaddec", size = 34687, upload-time = "2026-11-19T22:10:16.815Z" }
 wheels = [
@@ -644,9 +655,10 @@ wheels = [
 
 [[package]]
 name = "router-lab"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "." }
 dependencies = [
+    { name = "agent-common" },
     { name = "openai" },
     { name = "pydantic" },
     { name = "python-dotenv" },
@@ -659,6 +671,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "agent-common", editable = "../../" },
     { name = "openai", specifier = ">=1.0" },
     { name = "pydantic", specifier = ">=2.5,<3" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },

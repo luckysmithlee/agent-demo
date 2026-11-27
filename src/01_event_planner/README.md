@@ -29,7 +29,7 @@ PYTHONPATH=src python -m event_planner
 
 设计文档说明场地证据如何转为候选状态，以及草案在什么条件下提交审批。 [活动策划设计](docs/event-planner-design.md)
 
-在 Lab 目录运行以下命令，验收容量和预算边界、报价或档期缺失、多场地的选择顺序、无候选场地四个场景。报告列出不符合预期的字段，任一案例未通过时退出码为 `1`。 [评测数据](evals/event_cases.jsonl)
+在 Lab 目录运行以下命令，验收预算与容量边界、证据缺失、零元场地、多候选排序、场地全部不合格和无候选场地。评测逐项核对候选证据、预算明细、草案必填内容和审批状态。任一案例未通过时，报告列出出错字段并返回退出码 `1`。 [评测数据](evals/event_cases.jsonl)
 
 ```bash
 PYTHONPATH=src python evals/run_eval.py

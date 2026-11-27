@@ -57,7 +57,7 @@ assert context.truncated_indices == (1,)
 assert context.used_chars == budget
 ```
 
-把预算缩到刚好容纳规则和请求，再检查 `skipped_indices` 是否变为 `(0, 1, 2)`。实际排查时，检查最终发送给模型的规则和请求是否完整、被跳过的片段是否包含关键证据，以及外部内容是否夹带指令。 [Context Debugging 清单 §3.11](https://my.feishu.cn/docx/VytpdGqFGoX0h2xuVPfckjpDnTg#doxcnDVuA5588PRriCu9z5MGfrd)
+把预算缩到刚好容纳规则和请求，再检查 `skipped_indices` 是否变为 `(0, 1, 2)`。接入模型后，可用调试清单核对实际发送的消息。 [Context Debugging 清单](docs/context-design.md#context-debugging-清单)
 
 向组装器传入工具结果前，可先提取相关证据并控制单段长度。 [工具结果压缩实战](../04_tool_result_compressor/README.md)
 
@@ -65,7 +65,7 @@ assert context.used_chars == budget
 
 设计文档记录上下文分层、预算决策和定位片段丢失的方法。 [上下文组装设计](docs/context-design.md)
 
-在 Lab 目录运行以下命令，核对构建失败、场地更新、紧预算摘要和部署排查四个场景。输出按案例列出不符预期的字段，任一案例未通过时退出码为 `1`。 [评测数据](evals/context_cases.jsonl)
+在 Lab 目录运行以下命令，验证构建日志截断、候选证据跳过后继续收录、仅保留必填文本、按输入顺序分配预算、原样保留退款备注，以及工单必填文本超出预算时的错误。成功案例核对收录文本、跳过和截断索引、字符占用，错误案例核对异常类型和原因。任一案例未通过时退出码为 `1`。 [评测数据](evals/context_cases.jsonl)
 
 ```bash
 PYTHONPATH=src python evals/run_eval.py

@@ -7,19 +7,54 @@
 {"request":"用 barcode 举例说明前缀树","expected_task":"chat"}
 {"request":"请介绍 ｒｅａｃｔ 和 ｖｕｅ 的区别","expected_task":"chat"}
 {"request":"解释一下什么是 code review","expected_task":"chat"}
-{"request":"查询 React 19 的最新稳定版本","expected_task":"research"}
-{"request":"调研两阶段提交与 Saga 的差异","expected_task":"research"}
+{"request":"不需要查资料，只把「搜索社区文章，修复缓存刷新」这条变更描述改成标题。","expected_task":"chat"}
+{"request":"用三句话解释为什么多个时钟之间的偏移会让排序结果看起来不一致。","expected_task":"chat"}
+{"request":"把工单里这句「师傅辛苦了，先不要动」润色成不带口语称呼的书面话。","expected_task":"chat"}
+{"request":"请解释一下日志中「最新」这个词在流式窗口的上下文里是什么意思，依据我给的定义。","expected_task":"chat"}
+{"request":"请把下方原文转换成简体中文，产品名和文件名照原样保留。","expected_task":"chat"}
+{"request":"给前端新人举例说明 debounce 和 throttle 各自会在第几次点击时生效。","expected_task":"chat"}
+{"request":"只基于两家厂商的已贴报价单写对比摘要，空缺项目标「未列明」。","expected_task":"chat"}
+{"request":"Explain what the phrase “shipping label” means in the support transcript above.","expected_task":"chat"}
+{"request":"把我附上的播客字幕整理成五条要点，不增加字幕外的信息。","expected_task":"chat"}
+{"request":"请给这段文字拟一个短标题，原文的 ｃｌｏｃｋ＿ｓｋｅｗ 故障字段不用翻译。","expected_task":"chat"}
+{"request":"从我给的表格判断哪条记录金额最高，只要计算过程和结果。","expected_task":"chat"}
+{"request":"查询 Firefox ESR 当前维护分支的官方退役时间，附 Mozilla 公告。","expected_task":"research"}
+{"request":"调研两家云厂商官方文档中的 Saga 补偿设计，附上来源。","expected_task":"research"}
 {"request":"看看今天 Hacker News 上关于 AI Agent 的最新讨论","expected_task":"research"}
-{"request":"比较当前 Postgres 和 MySQL 的全文检索能力","expected_task":"research"}
+{"request":"核实 Postgres 和 MySQL 当前官方文档列出的全文检索限制，附文档位置。","expected_task":"research"}
 {"request":"找出最近关于提示注入攻击的论文","expected_task":"research"}
-{"request":"查找当前 MCP 服务器对远程连接的支持情况","expected_task":"research"}
+{"request":"查找 WebKit 当前是否已将 Navigation API 标为稳定支持，附上维护者公告。","expected_task":"research"}
 {"request":"搜索 Docker 最新版本的安全公告","expected_task":"research"}
-{"request":"compare 当前主流向量数据库","expected_task":"research"}
-{"request":"把这段同步逻辑改成 asyncio 实现","expected_task":"coding"}
+{"request":"对照两份模型卡核实当前公开的上下文长度，附链接；不用做接入。","expected_task":"research"}
+{"request":"只查询国家统计局今天公开的人口数据表，请提供原始表的下载地址。","expected_task":"research"}
+{"request":"无需提交代码，先找出支付网关最近公布的回调重试策略。","expected_task":"research"}
+{"request":"帮我找出当前高校图书馆对校外读者开放的条件，列两个来源。","expected_task":"research"}
+{"request":"查阅厂商最近的兼容公告，把仍能运行旧 JVM 的发行版列成表。","expected_task":"research"}
+{"request":"ｎｅｗｓ：请给今天印度央行利率决议的官方链接。","expected_task":"research"}
+{"request":"请调查两家电子签名提供方公开列出的签署地区限制，保留来源。","expected_task":"research"}
+{"request":"在提交修复之前，请查看上游最近的维护公告，核对是否已有官方解决方案。","expected_task":"research"}
+{"request":"核实主办方今天发布的大会改期信息，给报名页和公告的链接。","expected_task":"research"}
+{"request":"搜索标准组织的发布记录，确认 WebAuthn 第三版目前的阶段。","expected_task":"research"}
+{"request":"比较当前 Apple 和 Google 的适龄分级问卷要求，给官方来源。","expected_task":"research"}
+{"request":"需要今天的英国 CPI 发布时间和官方日历地址。","expected_task":"research"}
+{"request":"查找意大利铁路运营商最近公布的自行车托运规则，附原始公告。","expected_task":"research"}
+{"request":"给这个仓库的上传进度条加取消按钮，并处理取消后状态恢复。","expected_task":"coding"}
 {"request":"为订单服务补充集成测试","expected_task":"coding"}
 {"request":"修复 CI 里的 lint 报错","expected_task":"coding"}
 {"request":"新增一个导出 CSV 的接口","expected_task":"coding"}
 {"request":"重构日志模块，去掉全局状态","expected_task":"coding"}
 {"request":"排查线上接口 500 错误并提交修复","expected_task":"coding"}
-{"request":"把同步代码改成异步实现并补充单元测试","expected_task":"coding"}
-{"request":"为登录流程补充边界条件测试","expected_task":"coding"}
+{"request":"请在导入器实现 UTF-8 BOM 兼容，并补一条含 BOM 的集成测试。","expected_task":"coding"}
+{"request":"为图片裁剪模块补充宽高为零的边界条件测试。","expected_task":"coding"}
+{"request":"不用搜索。直接在仓库修复摄影作品排序，把无拍摄时间的记录放在末尾。","expected_task":"coding"}
+{"request":"有参考链接也行，主要交付是实现当前项目内批量上传失败后的重试队列。","expected_task":"coding"}
+{"request":"修复 macOS 菜单里的退出行为，并补上单元测试。今天不发版。","expected_task":"coding"}
+{"request":"根据我贴的 OpenAPI 差异调整请求校验，补上旧调用方的回归用例并跑测试。","expected_task":"coding"}
+{"request":"不用提交，只在本地复现下载失败并定位异常，记下对应文件与行号。","expected_task":"coding"}
+{"request":"请重构仓库的日期格式化模块，让 UTC 偏移只在一个地方计算。","expected_task":"coding"}
+{"request":"Modify the existing retry policy to respect the server-provided delay and add a unit test.","expected_task":"coding"}
+{"request":"在已有站点实现键盘操作筛选器，并保证 Esc 会清除焦点状态。","expected_task":"coding"}
+{"request":"让本地仪表盘页面的刷新间隔读取用户设置。请在当前项目实现并加上单元测试。","expected_task":"coding"}
+{"request":"先看最新的上游迁移说明，然后修复项目里的序列化实现并跑集成测试。","expected_task":"coding"}
+{"request":"把项目中优惠券金额计算精度改成分，补覆盖半分钱的边界条件测试。","expected_task":"coding"}
+{"request":"生产日志已贴好，帮我从本项目找到抛出异常的位置，暂时不改业务逻辑。","expected_task":"coding"}

@@ -85,17 +85,20 @@ print(agent.call_tool(turn, "web_search", query="agent sdk"))
 
 ## 评测指标
 
-先跑默认评测，分别查看 30 条开发样本和 25 条留出样本的报告。查看混淆矩阵中 `chat` 行的 `research` 和 `coding` 两列，再把工具误触发率与门禁阈值比较。调整关键词时只看开发集，最后用留出集验收。 [实战验收标准 §2.12](https://my.feishu.cn/docx/VytpdGqFGoX0h2xuVPfckjpDnTg#doxcn1noB50p5T3EDESl3lEc0fd)
+开发集和留出集各 60 条，三类意图各 20 条。样本按实际交付标注，覆盖引用工具动作、否定操作、时效核验和本地变更等边界。合并评测时校验归一化后的请求在数据集之间无重复。调整关键词时只看开发集，最后用留出集验收。 [实战验收标准 §2.12](https://my.feishu.cn/docx/VytpdGqFGoX0h2xuVPfckjpDnTg#doxcn1noB50p5T3EDESl3lEc0fd)
 
 - `route_accuracy`：整体准确率。
 - `false_tool_rate` 衡量 `chat` 样本被授予工具权限的比例。分母为 `chat` 样本数，分母为零时报告 `0.0`。
 - `per_class`：每类 precision / recall / f1 / support。
 - `confusion_matrix` 的行是期望标签，列是预测标签。
+- `misclassifications` 列出每条错判的样本序号、期望与预测标签、命中关键词。样本序号从 1 开始，跳过空行。
 - `confidence_buckets`：各置信度区间的样本数与准确率，用于检查置信度是否校准。
 - `latency_ms.p95` 使用最近秩法。将本地路由耗时从小到大排序，取第 `ceil(0.95 × 样本数)` 项。
 - `cost_usd` 在离线规则评测中为 `0.0`。接入真实模型后，按服务端返回的用量和模型单价另行计算费用。
 
 门禁默认值：准确率 ≥ 0.90、false tool rate ≤ 0.05、p95 ≤ 5ms。任一不满足则 CLI 退出码为 1。
+
+现有规则会把部分含引号或否定语句的改写请求路由到有工具权限的类别，也可能遗漏未出现典型关键词的查证和改代码请求。留出集保留这些错判，当前准确率和工具误触发率均未达到默认门槛。只生成报告时可加 `--no-gate`。
 
 ```bash
 python evals/run_eval.py evals/router_holdout.jsonl \

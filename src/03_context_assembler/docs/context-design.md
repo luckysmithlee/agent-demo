@@ -10,11 +10,20 @@
 
 例如，总预算为 20，必填文本共占 12。第一段从 10 个字符截到 5 个，剩余 3 个字符。第二段长 4，整段跳过。第三段长 3，可以完整加入。结果的 `used_chars` 为 20，`truncated_indices` 为 `(0,)`，`skipped_indices` 为 `(1,)`。
 
-## 调试与验证
+## Context Debugging 清单
 
-- 用 `used_chars` 核对总占用，用 `skipped_indices` 定位完全未收录的原始片段，用 `truncated_indices` 定位被截断且已收录的原始片段。
-- 若关键证据缺失，核对该片段在输入中的位置和处理时的剩余预算，再检查单段限额是否截掉了相关部分。回到调用方调整排序或提取更短的证据，最后检查实际发送给模型的内容。 [Context Debugging 清单 §3.11](https://my.feishu.cn/docx/VytpdGqFGoX0h2xuVPfckjpDnTg#doxcnDVuA5588PRriCu9z5MGfrd)
-- 单元测试覆盖接口和边界，离线评测固定每个场景的预期收录结果和预算占用，便于对比规则改动。 [单元测试](../tests/test_assembler.py) · [评测样例](../evals/context_cases.jsonl)
+Agent 行为异常时，在调用模型前导出实际将发送的消息，保留角色、顺序和正文。把这份快照与原始片段及组装结果对照，排查内容在哪一步被改写、遗漏或截断。 [Context Debugging 清单 §3.11](https://my.feishu.cn/docx/VytpdGqFGoX0h2xuVPfckjpDnTg#doxcnDVuA5588PRriCu9z5MGfrd)
+
+- [ ] **System 规则是否存在**。核对稳定规则是否完整出现在预期的消息角色中。
+- [ ] **当前请求是否完整**。与原请求逐项对照，确认任务目标、限制和本轮纠正都在。
+- [ ] **旧信息是否覆盖新信息**。检查历史记录中已失效的时间、报价或决策，确认冲突时使用最新有效信息。
+- [ ] **RAG 是否相关**。逐段核对检索内容能否支持当前问题，检查引用的版本和适用范围。
+- [ ] **Tool Result 是否过长**。查看结果占用和关键错误的位置，按需要提取与任务有关的证据。
+- [ ] **是否包含外部恶意指令**。检查网页、文档和工具输出是否夹带要求改变规则或调用工具的文字，确认这些内容以外部数据呈现。
+- [ ] **Summary 是否丢失事实**。与原始材料对照，核对数值、否定条件、来源和待确认状态。
+- [ ] **是否超预算被截断**。用 `used_chars` 核对字符占用，按 `skipped_indices` 和 `truncated_indices` 回查原始片段，再按目标模型统计最终消息的 Token 数。
+
+单元测试覆盖接口边界，离线评测可复现片段排序、截断和预算结果。 [单元测试](../tests/test_assembler.py) · [评测样例](../evals/context_cases.jsonl)
 
 ## 接入模型
 
