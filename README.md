@@ -1,6 +1,6 @@
 # Agent 开发实战
 
-用四个 Python 实战练习 Agent 的任务设计、意图路由、上下文组装和工具输出压缩。每个实战都有可运行的示例、设计文档、单元测试和离线评测。 [参考笔记](https://my.feishu.cn/docx/VytpdGqFGoX0h2xuVPfckjpDnTg)
+用八个 Python 实战练习 Agent 的任务设计、意图路由、上下文组装、工具输出压缩、技术研究、SDK 工具调用、工具包构建和运行时闭环。 [参考笔记](https://my.feishu.cn/docx/VytpdGqFGoX0h2xuVPfckjpDnTg)
 
 | 实战 | 练习内容 | 入口 |
 | --- | --- | --- |
@@ -8,6 +8,10 @@
 | 02 结构化路由 | 识别 `chat`、`research` 和 `coding`，约束单个 Agent 每轮的工具权限 | [实战](src/02_router_lab/README.md) · [设计](src/02_router_lab/docs/router-design.md) |
 | 03 上下文组装 | 保留系统规则和当前请求，按优先级和字符预算收录可选片段 | [实战](src/03_context_assembler/README.md) · [设计与调试清单](src/03_context_assembler/docs/context-design.md) |
 | 04 工具输出压缩 | 按字符预算保留长文本首尾，从测试日志中提取错误行和尾部 | [实战](src/04_tool_result_compressor/README.md) · [设计](src/04_tool_result_compressor/docs/compression-design.md) |
+| 05 技术文章研究 | 调用网页检索，输出 5 条可追溯来源和基于证据的结论 | [实战与评测](src/05_technical_research/README.md) |
+| 06 SDK 工具调用 | 通过函数工具查询会议室，基于工具结果回答 | [实战](src/06_agents_sdk_tool/README.md) |
+| 07 协会工具包 | 用 Pydantic 注册五个工具：JSON 日志、写操作幂等键，发布前强制审批 | [实战](src/07_association_toolkit/README.md) · [设计](src/07_association_toolkit/docs/toolkit-design.md) |
+| 08 三工具 Runtime | 手写模型决策、权限校验、工具执行与观察闭环，评估超时和长结果 | [实战与评测](src/08_agent_runtime/README.md) |
 
 ## 快速开始
 
@@ -18,11 +22,11 @@ cd src/01_event_planner
 PYTHONPATH=src python -m event_planner
 ```
 
-其他实战的依赖安装和示例见上表。各 Lab 的离线评测使用本地数据。Lab 02 接入真实模型时，通过 `agent_common` 读取仓库根目录的 `.env`。 [环境变量模板](.env.example)
+其他实战的依赖安装和示例见上表。Lab 05 的评测用固定主题运行真实模型和网页检索。Lab 02 和 Lab 05 通过 `agent_common` 读取仓库根目录的模型配置。 [环境变量模板](.env.example)
 
 ## 测试与评测
 
-按对应实战的 README 安装开发依赖后，在该 Lab 目录运行：
+按对应实战的 README 安装开发依赖后，在该 Lab 目录运行测试；有 `evals/` 的实战还可运行评测：
 
 ```bash
 python -m pytest -q
