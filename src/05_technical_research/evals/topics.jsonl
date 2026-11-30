@@ -1,0 +1,10 @@
+{"id":"http3","topic":"相比 HTTP/2，HTTP/3 如何减少传输层的队头阻塞？","official_domains":["rfc-editor.org","ietf.org"]}
+{"id":"postgresql-mvcc","topic":"PostgreSQL 的 MVCC 如何让读写并发，为什么仍然需要 VACUUM？","official_domains":["postgresql.org"]}
+{"id":"kubernetes-probes","topic":"Kubernetes 的启动、就绪和存活探针分别有什么用途，失败后会发生什么？","official_domains":["kubernetes.io"]}
+{"id":"python-asyncio","topic":"Python asyncio 的任务取消如何传播，TaskGroup 如何处理子任务失败？","official_domains":["docs.python.org","peps.python.org"]}
+{"id":"opentelemetry-context","topic":"OpenTelemetry 如何传播上下文，将跨服务的请求关联到同一条分布式追踪？","official_domains":["opentelemetry.io","w3.org"]}
+{"id":"git-history","topic":"Git merge 和 rebase 如何改变提交历史，各适用于什么协作场景？","official_domains":["git-scm.com"]}
+{"id":"sqlite-wal","topic":"SQLite 的 WAL 模式如何改善读写并发，有哪些部署和运行限制？","official_domains":["sqlite.org"]}
+{"id":"wasm-memory","topic":"WebAssembly 的线性内存如何工作，程序怎样访问由宿主提供的系统功能？","official_domains":["webassembly.org","w3.org","developer.mozilla.org","bytecodealliance.org"]}
+{"id":"parquet-layout","topic":"Apache Parquet 怎样利用行组、列块和统计信息减少分析查询的 I/O？","official_domains":["parquet.apache.org","arrow.apache.org"]}
+{"id":"rust-ownership","topic":"Rust 的所有权与借用规则如何在编译期约束引用和数据访问？","official_domains":["rust-lang.org"]}

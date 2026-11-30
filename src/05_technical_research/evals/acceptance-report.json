@@ -1,0 +1,366 @@
+{
+  "total": 10,
+  "passed": 8,
+  "success_rate": 0.8,
+  "average_steps": 4.1,
+  "invalid_tool_calls": 5,
+  "cases": [
+    {
+      "id": "http3",
+      "topic": "相比 HTTP/2，HTTP/3 如何减少传输层的队头阻塞？",
+      "sources": [
+        {
+          "title": "RFC 9113: HTTP/2",
+          "url": "https://www.rfc-editor.org/rfc/rfc9113.pdf",
+          "finding": "RFC 9113（HTTP/2）明确说明：HTTP/2 通过在同一连接上交错消息、使用高效字段编码和请求优先级，解决了应用层的队头阻塞，但“TCP head-of-line blocking is not addressed by this protocol”，即 TCP 层的队头阻塞未被该协议解决。"
+        },
+        {
+          "title": "Head-of-line blocking - Glossary | MDN",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Head_of_line_blocking",
+          "finding": "MDN 术语条目指出：HTTP/2 运行在 TCP 之上，传输层丢包仍会造成跨流的 HOL 阻塞——一个丢失的 TCP 段会阻塞该连接上所有流，直到丢失数据被重传；拥塞、丢包重传和 TCP 慢启动也会延迟后续响应。"
+        },
+        {
+          "title": "RFC 9114: HTTP/3",
+          "url": "https://www.rfc-editor.org/rfc/rfc9114.html",
+          "finding": "RFC 9114（HTTP/3）规定：QUIC 流提供字节的可靠有序交付，但不保证与其他流上字节的交付顺序；HTTP/3 无需自行做多路复用，QUIC 流上的数据直接映射到某个 HTTP 事务或整个连接上下文，流数据由传输层缓冲和排序。"
+        },
+        {
+          "title": "RFC 9000: QUIC: A UDP-Based Multiplexed and Secure Transport",
+          "url": "https://www.rfc-editor.org/rfc/rfc9000.pdf",
+          "finding": "RFC 9000 指出 QUIC 的收益之一是避免多个流之间的队头阻塞，并给出限制：当来自多个流的数据被放入同一个 QUIC 包时，该包丢失会阻塞所有这些流的进展；STREAM 帧边界在传输、丢包重传或交付时都不保证保留。"
+        },
+        {
+          "title": "RFC 9002: QUIC Loss Detection and Congestion Control",
+          "url": "https://www.rfc-editor.org/rfc/rfc9002.html",
+          "finding": "RFC 9002 说明 QUIC 将传输顺序与交付顺序分离：包号表示传输顺序，交付顺序由 STREAM 帧中的流偏移决定；丢包恢复可重传数据、发送更新帧或丢弃帧，且丢包检测按包号空间独立进行。"
+        }
+      ],
+      "conclusion": "HTTP/2 把多路复用放在应用层，所有流共享一条 TCP 连接；TCP 要求字节按序交付，因此任一 TCP 段丢失都会让该连接上所有流停等重传，应用层 HOL 阻塞被消除，但传输层 HOL 阻塞依然存在（RFC 9113 明确未处理，MDN 描述其机制）。HTTP/3 把多路复用下沉到 QUIC：每个 HTTP 事务映射到独立 QUIC 流，QUIC 只保证流内有序，不保证流间顺序，因此某条流的数据丢失只影响该流，其他流可继续交付，从而消除跨流的传输层队头阻塞。其配套机制是 QUIC 将传输顺序（包号）与交付顺序（流偏移）分离，丢包检测与恢复按包号空间独立进行，重传不必按原顺序阻塞其他流。限制与例外：若一个 QUIC 包承载了多个流的数据，该包丢失仍会同时阻塞这些流；流内丢包仍会造成该流自身的 HOL 阻塞；HTTP/3 也不利用 QUIC 允许的流内乱序交付。因此 HTTP/3 减少的是流间（跨流）的传输层队头阻塞，而非流内阻塞，也不能完全避免共享包丢失带来的局部阻塞。",
+      "steps": 3,
+      "invalid_tool_calls": 0,
+      "error": null,
+      "failed_checks": []
+    },
+    {
+      "id": "postgresql-mvcc",
+      "topic": "PostgreSQL 的 MVCC 如何让读写并发，为什么仍然需要 VACUUM？",
+      "sources": [
+        {
+          "title": "PostgreSQL: Documentation: 16: 13.1. Introduction",
+          "url": "https://www.postgresql.org/docs/16/mvcc-intro.html",
+          "finding": "官方文档说明：PostgreSQL 内部用多版本模型（MVCC）维护数据一致性，每条 SQL 语句看到的是某个时间点的数据快照，与底层数据的当前状态无关；这使语句不会看到并发事务更新同一行所产生的中间不一致状态，从而为每个会话提供事务隔离。MVCC 避开传统数据库的锁方法，把锁争用降到最低，以便在多用户环境下保持合理性能。"
+        },
+        {
+          "title": "PostgreSQL: Documentation: 12: VACUUM",
+          "url": "https://www.postgresql.org/docs/12/sql-vacuum.html",
+          "finding": "VACUUM 命令文档指出：在 PostgreSQL 正常运行中，被删除或因更新而作废的元组不会从表中物理移除，它们会一直保留到执行 VACUUM 为止；VACUUM 负责垃圾回收，并可清理指向死元组的索引项。"
+        },
+        {
+          "title": "PostgreSQL: Documentation: 19: 24.1. Routine Vacuuming",
+          "url": "https://www.postgresql.org/docs/current/routine-vacuuming.html",
+          "finding": "Routine Vacuuming 章节说明：VACUUM 必须定期处理每张表，原因包括回收磁盘空间、更新规划器统计信息、更新可见性映射、防止事务 ID 回卷失败；常规 VACUUM 的目标是足够频繁地执行标准 VACUUM，以避免需要 VACUUM FULL；而 VACUUM FULL、CLUSTER、REPACK 这类重写表的命令会写入完整的新表文件，从而主动压缩表、消除旧行版本留下的死空间。"
+        },
+        {
+          "title": "PostgreSQL: doc/src/sgml/html/routine-vacuuming.html | Fossies",
+          "url": "https://fossies.org/linux/postgresql-docs/doc/src/sgml/html/routine-vacuuming.html",
+          "finding": "官方文档“Preventing Transaction ID Wraparound Failures”一节指出：事务 ID 空间有限（约 40 亿个事务），超过限制会导致事务 ID 回卷问题；定期执行 VACUUM 之所以能解决该问题，是因为它冻结旧的事务 ID，使其可被重新使用。"
+        },
+        {
+          "title": "PostgreSQL: Documentation: 18: 11.9. Index-Only Scans and Covering Indexes",
+          "url": "https://www.postgresql.org/docs/current/indexes-index-only-scans.html",
+          "finding": "索引专用扫描文档说明：PostgreSQL 索引不包含元组可见性信息，普通索引扫描必须为每个匹配的索引项回表读取堆元组，以判断当前事务是否应看到它；索引专用扫描则先检查可见性映射位，只有被标记为 all-visible 的页面才能直接从索引返回数据，否则仍需访问堆。"
+        }
+      ],
+      "conclusion": "PostgreSQL 的 MVCC 通过保留行的多个物理版本实现读写并发：更新不会原地修改旧行，而是写入新版本并把旧版本标记为死元组，每个语句或事务按快照读取自己应看到的版本，因此读操作不必等待写操作释放锁，写操作也不会阻塞已有快照的读者，锁争用被降到最低。代价是死元组不会自动消失：被删除或更新作废的元组会一直留在表中，直到 VACUUM 处理，所以必须定期 VACUUM。VACUUM 的作用有四类：一是回收死元组占用的空间供后续行版本复用，并清理指向死元组的索引项，避免表和索引膨胀；二是更新规划器统计信息，保证查询计划质量；三是维护可见性映射，使索引专用扫描能跳过堆访问，否则每个索引项都要回表检查可见性；四是冻结足够旧的事务 ID，防止约 40 亿事务 ID 空间耗尽导致回卷失败。需要注意的限制是：普通 VACUUM 只把空间标记为可复用，并不移动行，通常不会把文件缩小归还操作系统；若需真正压缩表并归还磁盘空间，要用 VACUUM FULL 等重写表的命令，但它们会持有强锁并需要额外磁盘空间，因此常规策略是足够频繁地执行标准 VACUUM（通常由 autovacuum 完成），使 VACUUM FULL 成为罕见操作。",
+      "steps": 6,
+      "invalid_tool_calls": 0,
+      "error": null,
+      "failed_checks": []
+    },
+    {
+      "id": "kubernetes-probes",
+      "topic": "Kubernetes 的启动、就绪和存活探针分别有什么用途，失败后会发生什么？",
+      "sources": [
+        {
+          "title": "Liveness, Readiness, and Startup Probes | Kubernetes",
+          "url": "https://kubernetes.io/docs/concepts/workloads/pods/probes/",
+          "finding": "官方文档说明：若配置了启动探针（startup probe），在它成功之前 Kubernetes 不会执行存活探针或就绪探针，从而给应用留出完成初始化的时间；对于启动探针或存活探针，若失败次数达到 failureThreshold，Kubernetes 判定容器不健康并触发该容器重启。"
+        },
+        {
+          "title": "Configure Liveness, Readiness and Startup Probes | Kubernetes",
+          "url": "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/",
+          "finding": "官方任务文档说明：就绪探针失败时，Pod 被标记为未就绪（unready），不会收到任何 Service 的流量；文档示例同时使用就绪与存活探针，并支持 HTTP、gRPC（gRPC Health Checking Protocol）等检查方式，就绪与启动探针也可同样配置。"
+        },
+        {
+          "title": "enhancements/keps/sig-node/5532-restart-all-containers-on-container-exits/README.md at master · kubernetes/enhancements · GitHub",
+          "url": "https://github.com/kubernetes/enhancements/blob/master/keps/sig-node/5532-restart-all-containers-on-container-exits/README.md",
+          "finding": "Kubernetes 增强提案（SIG-Node KEP）指出：kubelet 会将存活探针与 SyncPod 周期协调，确保容器按顺序启动且不受存活探针干扰；重启后启动探针的执行会影响 Pod 生命周期，例如启动探针失败且 restartPolicy=Never 时 Pod 会被标记为 failed。"
+        },
+        {
+          "title": "EndpointSlice controller — Service-to-Pod traffic surface · Kubernetes · RunBook Academy",
+          "url": "https://runbook.academy/courses/kubernetes/lessons/kubernetes-lxxii-04-endpoint-slice/",
+          "finding": "EndpointSlice 控制器遵循 Pod 就绪状态：就绪探针失败使 Pod 变为 NotReady，控制器把该 Pod IP 从 EndpointSlice 中移除，kube-proxy 相应移除转发规则，Pod 不再能通过 Service 访问；kube-proxy 与 CoreDNS 只路由到 ready: true 的端点。"
+        },
+        {
+          "title": "Troubleshoot CrashLoopBackOff events  |  Google Kubernetes Engine (GKE)  |  Google Cloud Documentation",
+          "url": "https://docs.cloud.google.com/kubernetes-engine/docs/troubleshooting/crashloopbackoff-events",
+          "finding": "GKE 官方排障文档说明：CrashLoopBackOff 源于 kubelet 依据 Pod 的 restartPolicy 处理容器终止；每次重启失败后，下一次尝试前的 BackOff 延迟按指数增长（如 10s、20s、40s），上限为五分钟；可通过 kubelet 日志确认是否由存活探针失败触发。"
+        }
+      ],
+      "conclusion": "三类探针职责不同：启动探针用于保护启动慢的应用，在其成功前存活与就绪探针都不执行，避免初始化阶段被误判为故障；就绪探针决定 Pod 是否接收流量，失败时 Pod 被标记为未就绪并从 EndpointSlice 中移除，kube-proxy 不再转发，恢复通过后重新加入；存活探针检测运行期是否僵死，连续失败达到 failureThreshold 后由 kubelet 重启该容器，重启受 restartPolicy 约束，反复失败会进入指数退避的 CrashLoopBackOff（默认上限五分钟）。需要注意的例外与限制：启动探针失败同样按 failureThreshold 触发重启，若 restartPolicy=Never 则 Pod 直接标记为 failed 而非重启；就绪探针失败不会重启容器，只影响流量；存活探针的检查与 SyncPod 周期协调，以免干扰容器启动顺序。",
+      "steps": 3,
+      "invalid_tool_calls": 0,
+      "error": null,
+      "failed_checks": []
+    },
+    {
+      "id": "python-asyncio",
+      "topic": "Python asyncio 的任务取消如何传播，TaskGroup 如何处理子任务失败？",
+      "sources": [],
+      "conclusion": "",
+      "steps": 6,
+      "invalid_tool_calls": 5,
+      "error": "6 步内未完成研究：需要五条来源（已检索到 17 条证据）",
+      "failed_checks": [
+        "research_error"
+      ]
+    },
+    {
+      "id": "opentelemetry-context",
+      "topic": "OpenTelemetry 如何传播上下文，将跨服务的请求关联到同一条分布式追踪？",
+      "sources": [
+        {
+          "title": "Trace Context",
+          "url": "https://www.w3.org/TR/trace-context/",
+          "finding": "W3C Trace Context 规范定义了标准 HTTP 头 traceparent 和 tracestate，用于在服务之间发送和修改上下文信息；这些上下文信息唯一标识分布式系统中的单个请求，并允许附加供应商特定的上下文。"
+        },
+        {
+          "title": "opentelemetry-specification/specification/context/api-propagators.md at main · open-telemetry/opentelemetry-specification · GitHub",
+          "url": "https://github.com/open-telemetry/opentelemetry-specification/blob/main/specification/context/api-propagators.md",
+          "finding": "OpenTelemetry 规范要求 W3C Trace Context propagator 必须按 W3C Trace Context Level 2 解析和校验 traceparent 与 tracestate，并用同名头传播有效的 traceparent；注入和提取时传播 SpanContext 的 TraceID（16 字节）、SpanID（8 字节）、TraceFlags（8 位）和 TraceState（非空时）。"
+        },
+        {
+          "title": "Context propagation | OpenTelemetry",
+          "url": "https://opentelemetry.io/docs/concepts/context-propagation/",
+          "finding": "OpenTelemetry 官方概念文档说明：传播（propagation）是跨服务和进程移动上下文的机制，负责序列化和反序列化上下文对象；通常由 instrumentation 库处理，对用户透明，需要手动传播时可使用 Propagators API；默认 propagator 使用 W3C 规范的头。"
+        },
+        {
+          "title": "Tracing API | OpenTelemetry",
+          "url": "https://opentelemetry.io/docs/specs/otel/trace/api/",
+          "finding": "OpenTelemetry Tracing API 规定：带父级的 Span 的 TraceId 必须与父级相同；API 只接受完整的 Context 作为父级；SpanKind 用于说明通过父子关系或 span link 关联的 Span 之间的关系。"
+        },
+        {
+          "title": "Libraries | OpenTelemetry",
+          "url": "https://opentelemetry.io/docs/concepts/instrumentation/libraries/",
+          "finding": "OpenTelemetry 库插桩指南要求：接收上游调用的服务（如 Web 框架或消息消费者）应从传入请求或消息中提取上下文；发起出站调用时创建新 span，并用 Propagator API 将上下文注入消息，从而把跨服务调用串联起来。"
+        }
+      ],
+      "conclusion": "OpenTelemetry 通过“上下文传播 + 共享 TraceID + 父子 SpanID”把跨服务请求关联到同一条分布式追踪。具体机制是：服务内用 Context 携带当前 Span 的 SpanContext；发起出站调用时，instrumentation 或 Propagator API 将 SpanContext 中的 TraceID、SpanID、TraceFlags 和 TraceState 序列化注入到载体（HTTP 场景即 W3C 定义的 traceparent/tracestate 头，消息场景则注入消息属性）；下游服务从传入请求或消息中提取这些字段，恢复出远程父 SpanContext，并以它为父创建新 Span。由于规范要求带父级的 Span 的 TraceId 必须与父级相同，而新 Span 的 parent_id 指向上游 SpanID，后端即可按 TraceID 聚合所有服务的 Span，并按父子关系重建调用链。传播通常由插桩库自动完成、对用户透明，默认使用 W3C Trace Context 头；需要手动传播时可使用 Propagators API。限制与例外：W3C propagator 必须按规范校验 traceparent，tracestate 为空时可省略；若链路中某组件未注入或提取上下文，追踪就会在该处断开，因此消息等场景要求链路上所有组件都传播上下文；此外，跨系统兼容可借助 B3 等其它 propagator，通过组合 propagator 同时支持多种格式。",
+      "steps": 4,
+      "invalid_tool_calls": 0,
+      "error": null,
+      "failed_checks": []
+    },
+    {
+      "id": "git-history",
+      "topic": "Git merge 和 rebase 如何改变提交历史，各适用于什么协作场景？",
+      "sources": [
+        {
+          "title": "Git - Rebasing",
+          "url": "https://git-scm.com/book/en/v2/Git-Branching-Rebasing",
+          "finding": "Pro Git 指出，merge 与 rebase 是整合分支变更的两种主要方式；无论采用哪种方式，最终代码快照相同，区别只在于提交历史：merge 保留分叉与合并点，rebase 生成线性历史。"
+        },
+        {
+          "title": "progit2/book/03-git-branching/sections/rebasing.asc at main · progit/progit2 · GitHub",
+          "url": "https://github.com/progit/progit2/blob/main/book/03-git-branching/sections/rebasing.asc",
+          "finding": "Pro Git 的“The Perils of Rebasing”一节说明：rebase 会放弃原有提交并创建内容相似但哈希不同的新提交；因此提出黄金规则——不要 rebase 已存在于自己仓库之外、且他人可能已基于其工作的提交，否则协作者必须重新合并，历史会变得混乱。"
+        },
+        {
+          "title": "Git - git-rebase Documentation",
+          "url": "https://git-scm.com/docs/git-rebase/",
+          "finding": "git-rebase 官方手册说明，rebase 的作用是把提交重新应用到另一个 base tip 之上；冲突时会在第一个出问题的提交处停下并留下冲突标记；由于是逐个重放提交，冲突中 ours/theirs 的语义与普通 merge 相反。"
+        },
+        {
+          "title": "Git - git-merge Documentation",
+          "url": "https://git-scm.com/docs/git-merge",
+          "finding": "git-merge 官方手册说明，merge 默认在可能时做 fast-forward（只移动分支指针、不产生合并提交），而 --no-ff 强制在任何情况下都创建合并提交，从而在历史中保留分支边界。"
+        },
+        {
+          "title": "docs/content/pull-requests/reference/pull-request-merges.md at main · github/docs · GitHub",
+          "url": "https://github.com/github/docs/blob/main/content/pull-requests/reference/pull-request-merges.md",
+          "finding": "GitHub 官方文档按协作策略区分 PR 合并方式：Merge commit 保留 PR 分支的每个提交并加入显式合并点，适合团队重视完整历史或单个提交本身有意义的场景；Squash and merge 把 PR 内所有提交压成一个提交；Rebase and merge 把主题分支的提交逐个加到 base 分支上而不产生合并提交。"
+        }
+      ],
+      "conclusion": "merge 与 rebase 的差别不在最终代码内容，而在提交历史的形状：merge 把两条分叉历史用一个合并提交连接起来，默认在可 fast-forward 时只移动指针，用 --no-ff 则强制留下合并点，因此完整保留了分支边界和每个原始提交；rebase 则把当前分支的提交逐个重放到目标分支顶端，放弃旧提交、生成哈希不同的新提交，得到线性历史，冲突按提交逐个解决，且冲突中 ours/theirs 的语义与 merge 相反。协作场景上：需要保留真实分叉、多人共享的分支、以及希望以合并点标记功能集成或做代码评审归档时，用 merge（或平台上的 merge commit / squash 策略）；在个人或未共享的功能分支上同步上游、整理本地提交、追求线性可读历史时用 rebase，平台侧也可用 rebase and merge 把主题分支提交逐个落到主干。关键限制是 rebase 的黄金规则：不要 rebase 已推送到公共仓库、他人可能已基于其工作的提交，否则协作者需重新合并、历史混乱；此外，若 PR 已创建并进入评审，再 rebase 会改写评审所依据的提交，应避免。团队应统一策略（例如本地 rebase 同步、集成时 merge 或 squash），并由平台的分支保护与合并方式设置来强制线性历史或保留合并提交。",
+      "steps": 4,
+      "invalid_tool_calls": 0,
+      "error": null,
+      "failed_checks": []
+    },
+    {
+      "id": "sqlite-wal",
+      "topic": "SQLite 的 WAL 模式如何改善读写并发，有哪些部署和运行限制？",
+      "sources": [
+        {
+          "title": "Write-Ahead Logging",
+          "url": "https://www.sqlite.org/wal.html",
+          "finding": "官方 WAL 文档指出：WAL 模式下读者不阻塞写者、写者也不阻塞读者，因此并发性优于 rollback journal；读者可位于不同进程，为避免每个读者扫描整个 WAL，SQLite 在共享内存中维护 wal-index 以快速定位 WAL 中的页。WAL 引入额外的准持久 -wal 文件和 -shm 共享内存文件，使数据库不再适合作为单一应用文件格式。"
+        },
+        {
+          "title": "Isolation In SQLite",
+          "url": "https://www.sqlite.org/isolation.html",
+          "finding": "官方隔离性文档说明：WAL 模式允许读写同时进行，写者把新内容追加到 WAL 时，读者仍可从原数据库文件读取旧的、未修改的内容，即读者看到一致快照；但 WAL 仍只允许一个写者，写事务串行化。"
+        },
+        {
+          "title": "Database File Format",
+          "url": "https://www2.sqlite.org/matrix/fileformat.html",
+          "finding": "官方文件格式文档说明：wal-index 概念上是共享内存（当前 VFS 用内存映射的 -shm 文件实现），因此当客户端位于不同机器时，SQLite 不支持在网络文件系统上使用 journal_mode=WAL，因为所有客户端必须能共享同一块内存；WAL 较大时扫描会变慢，影响读性能。"
+        },
+        {
+          "title": "Pragma statements supported by SQLite",
+          "url": "https://www2.sqlite.org/pragma.html",
+          "finding": "官方 PRAGMA 文档：wal_autocheckpoint 控制自动检查点间隔，默认开启、阈值为 1000 页（或 SQLITE_DEFAULT_WAL_AUTOCHECKPOINT），设为 0 或负值关闭；所有自动检查点都是 PASSIVE 模式，PASSIVE 检查点不干扰其他连接，可能无法完成。"
+        },
+        {
+          "title": "Write-Ahead Logging",
+          "url": "https://a1.sqlite.org/wal.html",
+          "finding": "官方 WAL 文档：默认检查点风格为 PASSIVE，它尽可能多做工作但不干扰其他连接，若有并发读者或写者可能无法运行到完成；若数据库有大量重叠的并发读者且始终至少有一个活跃读者，检查点将无法完成，WAL 文件会无界增长。"
+        }
+      ],
+      "conclusion": "WAL 模式通过把修改追加写入独立的 -wal 文件、并让读者继续从主数据库文件读取旧快照，实现了读写互不阻塞：读者不会阻塞写者，写者也不会阻塞读者，从而显著改善读多写少场景下的并发；读者可跨进程存在，靠共享内存中的 wal-index 快速定位 WAL 页。但并发提升有明确边界：写事务仍然串行，同一时刻只有一个写者，多写者需依赖 BEGIN CONCURRENT 等扩展或应用层重试。部署与运行限制包括：wal-index 依赖共享内存（以 -shm 内存映射文件实现），因此所有客户端必须位于同一主机，不支持客户端分布在不同机器上的网络文件系统（NFS/SMB）场景，且网络文件系统的锁与 fsync 语义不可靠还可能引发损坏；数据库会多出 -wal 和 -shm 两个准持久文件，不适合作为单文件应用格式分发；进入 WAL 后无法再修改 page_size；缺少共享内存方法的旧式 VFS 只能在 EXCLUSIVE locking_mode 下使用 WAL。运行期主要风险是检查点：自动检查点默认每 1000 页触发且均为 PASSIVE，不干扰其他连接，因此只要存在长期活跃读者或持续写入，检查点就无法推进到最新，WAL 文件会无界增长、读性能随之下降，需要显式执行 PRAGMA wal_checkpoint 或调整 wal_autocheckpoint 来管理。",
+      "steps": 4,
+      "invalid_tool_calls": 0,
+      "error": null,
+      "failed_checks": []
+    },
+    {
+      "id": "wasm-memory",
+      "topic": "WebAssembly 的线性内存如何工作，程序怎样访问由宿主提供的系统功能？",
+      "sources": [
+        {
+          "title": "memory: Wasm definition - WebAssembly | MDN",
+          "url": "https://developer.mozilla.org/en-US/docs/WebAssembly/Reference/Definitions/memory",
+          "finding": "`memory` 定义以 64KiB 页为单位声明一块线性内存；每页为 65,536 字节，模块可以声明初始页数和最大页数，也可以由 JavaScript 的 `WebAssembly.Memory()` 构造并作为导入传入模块。"
+        },
+        {
+          "title": "WebAssembly Specification",
+          "url": "https://webassembly.github.io/spec/core/_download/WebAssembly.pdf",
+          "finding": "规范给出 `memory.size` 与 `memory.grow` 的语义：内存长度以 64Ki 为单位计算；`memory.grow` 成功时返回增长前的页数，失败时压入 -1，并替换内存实例。"
+        },
+        {
+          "title": "Bringing the Web up to Speed with WebAssembly",
+          "url": "https://css.csail.mit.edu/6.858/2026/readings/wasm.pdf",
+          "finding": "线性内存是程序的主要存储，即一大块字节数组；load/store 指令由静态对齐指数、静态偏移、可选宽度和动态 i32 地址组成，有效地址是 32 位静态偏移与动态 i32 地址之和，按 33 位计算且不回绕；所有访问都动态检查是否越界，越界即 trap。"
+        },
+        {
+          "title": "Runtime Structure — WebAssembly 3.0 (2026-10-10)",
+          "url": "https://webassembly.github.io/esm-integration/core/exec/runtime.html",
+          "finding": "运行时结构把外部地址分为 tag、global、mem、table、func 等类别；宿主函数是在 WebAssembly 之外表达、但作为 import 传给模块的函数，其定义与行为在规范之外。"
+        },
+        {
+          "title": "WASI/docs/Capabilities.md at main · WebAssembly/WASI · GitHub",
+          "url": "https://github.com/WebAssembly/WASI/blob/main/docs/Capabilities.md",
+          "finding": "WASI 的能力分为链接时能力与运行时能力：链接时能力是可以 import 的函数，由宿主满足这些导入；对文件等资源则通过句柄暴露，以便同时打开多个实例。"
+        }
+      ],
+      "conclusion": "WebAssembly 的线性内存是一块以固定 64KiB 页为单位的连续字节数组，模块声明初始与最大页数，也可由宿主创建 `WebAssembly.Memory` 后导入共享。程序用 load/store 指令访问它：有效地址等于动态 i32 地址加静态偏移，按 33 位不回绕计算，引擎对每次访问做动态越界检查，越界触发 trap 而非静默读写，因此内存安全边界由引擎而非程序保证。容量可通过 `memory.grow` 按页扩展，成功返回旧页数、失败返回 -1，`memory.size` 查询当前页数。程序访问宿主系统功能不靠直接调用，而是通过模块的 import 声明外部依赖：宿主函数是在 WebAssembly 之外实现、作为导入传入模块的函数，实例化时由宿主提供对应的导入对象（函数、内存、表、全局等）完成链接。WASI 在此机制上把系统能力组织为链接时能力（可导入的函数）与运行时能力（如文件句柄），宿主满足导入即授予相应能力，未导入的能力程序无法触及，从而形成能力式的最小权限模型。",
+      "steps": 4,
+      "invalid_tool_calls": 0,
+      "error": null,
+      "failed_checks": []
+    },
+    {
+      "id": "parquet-layout",
+      "topic": "Apache Parquet 怎样利用行组、列块和统计信息减少分析查询的 I/O？",
+      "sources": [
+        {
+          "title": "parquet-format/README.md at master · apache/parquet-format · GitHub",
+          "url": "https://github.com/apache/parquet-format/blob/master/README.md",
+          "finding": "Parquet 格式规范（parquet-format README）说明：列块（column chunk）位于某个行组内，并且在文件中保证连续存放；min/max 统计信息存储在多个层级（Column Chunk、Column Index、Data Page），比较时遵循文件 footer 中为每列定义的排序顺序（sort order）；如果某列被标注为未知逻辑类型，其统计信息可能不能用于裁剪数据。"
+        },
+        {
+          "title": "Querying Parquet with Millisecond Latency",
+          "url": "https://apache.googlesource.com/arrow-site/%2B/3540c8ace6cc54e47a17e250c4d22ac0d9e86b63/_posts/2022-12-26-querying-parquet-with-millisecond-latency.md",
+          "finding": "Apache Arrow 官方博客《Querying Parquet with Millisecond Latency》指出：读取器利用 footer 中的信息，可以完全跳过对列 C 的 Data Pages 的 I/O 抓取与解码；最简单的谓词下推形式是用 footer 中的统计信息跳过整个 RowGroup；更进一步的两种下推形式则作用于 RowGroup、ColumnChunk 和 Data Page 的元数据，且都发生在解码值之前。"
+        },
+        {
+          "title": "ColumnIndex Layout to Support Page Skipping",
+          "url": "https://apache.googlesource.com/parquet-format/%2B/54839ad5e04314c944fed8aa4bc6cf15e4a58698/PageIndex.md",
+          "finding": "parquet-format 的 PageIndex.md 说明：ColumnIndex 页保存每个 DataPage 的统计信息，可用于在有序和无序列上跳过页；在旧格式中，统计信息存放在 ColumnMetaData 和 DataPageHeader 中，读取器必须处理页头才能判断能否跳过，因此不得不访问列中的所有页，很可能从磁盘读取该列的大部分数据；页索引的目标是让范围扫描和点查在 I/O 上更高效。"
+        },
+        {
+          "title": "Reading and Writing Parquet Files – DuckDB",
+          "url": "https://duckdb.org/docs/data/parquet",
+          "finding": "DuckDB 文档说明：DuckDB 支持把投影下推到 Parquet 文件本身，查询时只读取所需的列，从而只读取文件中感兴趣的部分；过滤条件下推到扫描后，可利用内置 zonemap 跳过文件的部分内容，但能否跳过取决于 Parquet 文件是否包含 zonemap；自 DuckDB 2.0 起，DuckDB 会读写 Parquet 页索引（每个列块的 ColumnIndex 和 OffsetIndex）。"
+        },
+        {
+          "title": "Column pruning - Open Lakehouse Wiki",
+          "url": "https://openlakehouse.io/wiki/Column_pruning",
+          "finding": "Open Lakehouse Wiki 的列裁剪条目（对照 Spark v4.3.0 源码与 Parquet 格式文档）说明：Parquet 把行组中每一列的值集中存放在一个列块里，因此只选择宽表中少数列的查询，在每个行组中只读取这些列的列块；当裁剪下推到数据源时，也称为投影下推。"
+        }
+      ],
+      "conclusion": "Parquet 通过“元数据先行、按需读取”的分层结构减少分析查询的 I/O。物理布局上，文件由行组组成，每个行组为每列保存一个在文件中连续存放的列块，因此查询只需读取被引用列的列块，未涉及的列块完全不被打开，投影下推由此把 I/O 量按列数比例削减。在列块之上，footer 中为每个列块保存可选的 min/max、null 计数等统计信息，读取器可先用谓词与这些统计信息比较，若某行组不可能命中就整组跳过，连该组所有列块的数据页都不抓取、不解码；这是最常见也最简单的谓词下推形式。若需要更细的粒度，可选的页索引（ColumnIndex 提供每页 min/max 与 null 计数，OffsetIndex 提供每页位置、大小与首行号）让读取器在页级裁剪，只读取可能命中的页；在页索引出现之前，读取器必须解析每个页头才能判断能否跳过，因而往往要访问列中所有页、从磁盘读取该列的大部分数据，页索引正是为解决这一 I/O 低效而引入的。这些优化都有前提与例外：统计信息裁剪依赖文件 footer 中定义的排序顺序，若列被标注为未知逻辑类型，统计信息可能不可用于裁剪；页级跳过要求写入端生成了页索引，zonemap 类跳过也取决于文件是否包含相应统计信息；此外，统计信息只用于排除不可能命中的行组或页，命中范围内的数据仍需实际读取和解码，因此收益取决于数据分布与谓词的选择性。",
+      "steps": 4,
+      "invalid_tool_calls": 0,
+      "error": null,
+      "failed_checks": [
+        "official_source"
+      ]
+    },
+    {
+      "id": "rust-ownership",
+      "topic": "Rust 的所有权与借用规则如何在编译期约束引用和数据访问？",
+      "sources": [
+        {
+          "title": "References and Borrowing - The Rust Programming Language",
+          "url": "https://doc.rust-lang.org/stable/book/ch04-02-references-and-borrowing.html",
+          "finding": "《The Rust Programming Language》第4.2节指出，创建引用称为“借用”（borrowing）；借用者不拥有值，因此当所有者停止使用时，值不会被丢弃；违反借用规则的代码在编译期报错（error: could not compile）。"
+        },
+        {
+          "title": "Rust ownership and borrowing - understanding ownership in Rust",
+          "url": "https://www.zetcode.com/rust/ownership/",
+          "finding": "借用检查器在编译期执行两条规则：可以同时存在任意多个共享引用 &T，或者恰好一个可变引用 &mut T，且在其存在期间不得使用任何其他引用；此外引用必须始终有效，借用从创建持续到最后一次使用（NLL），而非到块结束。"
+        },
+        {
+          "title": "2094-nll - The Rust RFC Book",
+          "url": "https://rust-lang.github.io/rfcs/2094-nll.html?highlight=non-lexical",
+          "finding": "RFC 2094（NLL）把生命周期从词法作用域改为基于控制流图（control-flow graph）推断的区域，使借用检查更精确，消除许多需要局部改写代码才能通过检查的常见情形。"
+        },
+        {
+          "title": "Non-lexical lifetimes (NLL) fully stable | Rust Blog",
+          "url": "https://blog.rust-lang.org/2022/08/05/nll-by-default/",
+          "finding": "Rust 官方博客宣布自 Rust 1.63 起 NLL 默认启用，所有 Rust 代码都用新式借用检查器检查；此前迁移模式逐步逼近新检查器，最终完成切换。"
+        },
+        {
+          "title": "What Unsafe Can Do - The Rustonomicon",
+          "url": "https://doc.rust-lang.org/nomicon/what-unsafe-does.html",
+          "finding": "Rustonomicon 说明 unsafe 仅额外允许解引用裸指针、调用 unsafe 函数、实现 unsafe trait、访问可变 static、访问 union 字段；语言核心要防止的行为包括解引用悬垂/未对齐指针和破坏指针别名规则，违反即未定义行为。"
+        }
+      ],
+      "conclusion": "Rust 在编译期通过所有权与借用规则约束引用和数据访问：创建引用即“借用”，借用不取得所有权，因此所有者停止使用时不会触发丢弃，而违反规则的代码直接编译失败。借用检查器强制两条别名规则——任意多个共享引用 &T，或恰好一个可变引用 &mut T，且可变借用存续期间不得使用其他任何引用；同时要求引用始终有效，借用区间从创建到最后一次使用。RFC 2094 引入的非词法生命周期把生命周期从词法作用域改为基于控制流图推断的区域，使检查更精确，减少合法代码被误拒；该机制自 Rust 1.63 起默认启用。这些检查覆盖安全代码；unsafe 只额外放开解引用裸指针、调用 unsafe 函数、实现 unsafe trait、访问可变 static 与 union 字段，并不关闭借用检查，破坏指针别名规则或解引用悬垂、未对齐指针仍属未定义行为，需由程序员自行保证。因此编译期规则把悬垂引用与别名冲突（如数据竞争前提）排除在安全代码之外，代价是部分正确程序可能因生命周期推断保守而被拒绝。",
+      "steps": 3,
+      "invalid_tool_calls": 0,
+      "error": null,
+      "failed_checks": []
+    }
+  ],
+  "run": {
+    "model": "deepseek-flash",
+    "search": "Codex 网页检索",
+    "provenance": "模型请求和网页查询均为实测。",
+    "provider_note": "本机访问 Exa 公共 MCP 端点失败。验收使用真实 DeepSeek 模型，通过 search 参数接入 Codex 网页检索。"
+  },
+  "quality_review": {
+    "method": "按报告中的来源标题、链接和结论复核。自动完成率按结构、去重规则和预设官方域名计算。",
+    "findings": {
+      "postgresql-mvcc": "Fossies 镜像与 PostgreSQL 官方 routine-vacuuming 页面重复。规划统计更新应归因于 ANALYZE 或 VACUUM ANALYZE。",
+      "kubernetes-probes": "就绪探针失败时，端点通常仍在 EndpointSlice 中，但 ready 条件为 false。",
+      "python-asyncio": "达到六轮上限时未交齐五条来源。",
+      "git-history": "Pro Git 的变基章节及其 GitHub 源文件是同一份资料。",
+      "sqlite-wal": "a1.sqlite.org 与 www.sqlite.org 上的 wal.html 是同一份文档。快照页可来自 WAL 或主库文件。",
+      "wasm-memory": "两条引用来自 WebAssembly Core 规范的同一文档系列，应检查具体版本及与结论的对应关系。",
+      "parquet-layout": "来源来自 Apache 项目仓库、DuckDB 和社区文档，未命中预设官方域名。",
+      "rust-ownership": "所有者停止使用某个值与值何时被丢弃是两回事。引用被丢弃通常不会丢弃它借用的值。"
+    }
+  }
+}
