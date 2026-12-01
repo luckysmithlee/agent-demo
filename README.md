@@ -1,6 +1,6 @@
 # Agent 开发实战
 
-用八个 Python 实战练习 Agent 的任务设计、意图路由、上下文组装、工具输出压缩、技术研究、SDK 工具调用、工具包构建和运行时闭环。 [参考笔记](https://my.feishu.cn/docx/VytpdGqFGoX0h2xuVPfckjpDnTg)
+用十个 Python 实战练习 Agent 的任务设计、意图路由、上下文组装、工具输出压缩、技术研究、SDK 工具调用、工具包构建、运行时闭环、会话历史管理和记忆存储。 [参考笔记](https://my.feishu.cn/docx/VytpdGqFGoX0h2xuVPfckjpDnTg)
 
 | 实战 | 练习内容 | 入口 |
 | --- | --- | --- |
@@ -12,6 +12,8 @@
 | 06 SDK 工具调用 | 通过函数工具查询会议室，基于工具结果回答 | [实战](src/06_agents_sdk_tool/README.md) |
 | 07 协会工具包 | 用 Pydantic 注册五个工具：JSON 日志、写操作幂等键，发布前强制审批 | [实战](src/07_association_toolkit/README.md) · [设计](src/07_association_toolkit/docs/toolkit-design.md) |
 | 08 三工具 Runtime | 手写模型决策、权限校验、工具执行与观察闭环，评估超时和长结果 | [实战与评测](src/08_agent_runtime/README.md) |
+| 09 SDK Session | 用 `SQLiteSession` 在两次 `Runner.run` 之间保留对话历史 | [实战](src/09_agents_sdk_session/README.md) |
+| 10 SQLite Memory Store | 按用户和键写入、覆盖和读取文本记忆 | [实战](src/10_memory_store/README.md) |
 
 ## 快速开始
 
