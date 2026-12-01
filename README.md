@@ -1,6 +1,6 @@
 # Agent 开发实战
 
-用十四个 Python 实战练习 Agent 的任务设计、意图路由、上下文组装、工具输出压缩、技术研究、SDK 工具调用、工具包构建、运行时闭环、会话历史管理、记忆存储、偏好应用、RAG 分块、本地检索与 RAG 评测、带文档权限的知识库。 [参考笔记](https://my.feishu.cn/docx/VytpdGqFGoX0h2xuVPfckjpDnTg)
+用十六个 Python 实战练习 Agent 的任务设计、意图路由、上下文组装、工具输出压缩、技术研究、SDK 工具调用、工具包构建、运行时闭环、会话历史管理、记忆存储、偏好应用、RAG 分块、本地检索与 RAG 评测、带文档权限的知识库、Mini Harness 设计和按需文件研究。 [参考笔记](https://my.feishu.cn/docx/VytpdGqFGoX0h2xuVPfckjpDnTg)
 
 | 实战 | 练习内容 | 入口 |
 | --- | --- | --- |
@@ -18,6 +18,8 @@
 | 12 RAG-FAQ | 按问答、章节、函数或类、表格行分块，检索并组装可引用的资料 | [实战](src/12_rag_faq/README.md) |
 | 13 最小本地检索系统 | 用 TF-IDF 检索中文文档，分层评估证据命中和答案依据 | [实战与评测](src/13_local_retrieval/README.md) |
 | 14 协会知识库 | 在可访问的协会资料上运行 BM25 与 TF-IDF，验证原文引用、无证据拒答和权限 | [实战与评测](src/14_association_knowledge/README.md) |
+| 15 Mini Harness | 组装异步运行循环，在受限工作区读写文件，观察审批、状态快照和 Trace | [实战](src/15_mini_harness/README.md) |
+| 16 文件研究 Agent | 先列目录、再搜索定位，短读区段并写笔记、报告和读取日志 | [实战与评测](src/16_file_research_agent/README.md) |
 
 ## 快速开始
 

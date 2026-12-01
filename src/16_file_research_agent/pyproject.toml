@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "file-research-agent-lab"
+version = "0.1.0"
+description = "按需检索 Markdown 资料并评估研究成本。"
+readme = "README.md"
+requires-python = ">=3.10"
+
+[project.optional-dependencies]
+live = ["agent-common", "openai>=1.0"]
+dev = ["pytest>=8.0"]
+
+[tool.uv.sources]
+agent-common = { path = "../..", editable = true }
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+packages = ["file_research_agent"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

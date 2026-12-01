@@ -1,0 +1,45 @@
+{
+  "question": "团队准备部署 Markdown 知识库的增量索引 v2。现行资料的关键小节标题都含“生效准则”，请用这个词定位，再依据查到的区段撰写上线与回滚报告。解释代际隔离字段、变更事件去重键、影子验证目标、灰度顺序、查询 P95 放行阈值和持续超限的回滚判据、回滚目标以及恢复增量消费的检查点字段。保留技术标识、指标比较方向和单位，并为每条结论标注来源文件名与行号。",
+  "facts": [
+    {
+      "id": "index-epoch",
+      "source": "01-index-architecture.md",
+      "accepted_values": ["index_epoch"]
+    },
+    {
+      "id": "dedupe-key",
+      "source": "02-change-capture.md",
+      "accepted_values": ["path + content_sha256", "path 和 content_sha256", "path 与 content_sha256", "(path, content_sha256)", "（path，content_sha256）"]
+    },
+    {
+      "id": "shadow-target",
+      "source": "03-shadow-validation.md",
+      "accepted_values": ["shadow-index-v2"]
+    },
+    {
+      "id": "canary-sequence",
+      "source": "04-canary-rollout.md",
+      "accepted_values": ["5% → 25% → 100%", "5% -> 25% -> 100%", "5%、25%、100%", "5% → 25% → 100％", "5% 到 25% 再到 100%"]
+    },
+    {
+      "id": "p95-gate",
+      "source": "05-release-gates.md",
+      "accepted_values": ["≤ 850 ms", "<= 850 ms", "不超过 850 ms", "小于等于 850 ms", "至多 850 ms", "≤ 850 毫秒", "不超过 850 毫秒", "小于等于 850 毫秒"]
+    },
+    {
+      "id": "rollback-window",
+      "source": "05-release-gates.md",
+      "accepted_values": ["连续 3 个 5 分钟窗口", "连续三个 5 分钟窗口", "连续 3 个五分钟窗口", "连续三个五分钟窗口", "连续 3 个 5 分钟观测窗口", "连续 3 个 5 分钟监控窗口"]
+    },
+    {
+      "id": "rollback-target",
+      "source": "06-rollback-runbook.md",
+      "accepted_values": ["index_v1"]
+    },
+    {
+      "id": "replay-checkpoint",
+      "source": "06-rollback-runbook.md",
+      "accepted_values": ["last_applied_seq"]
+    }
+  ]
+}
