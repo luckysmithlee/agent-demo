@@ -1,6 +1,6 @@
 # Agent 开发实战
 
-用十个 Python 实战练习 Agent 的任务设计、意图路由、上下文组装、工具输出压缩、技术研究、SDK 工具调用、工具包构建、运行时闭环、会话历史管理和记忆存储。 [参考笔记](https://my.feishu.cn/docx/VytpdGqFGoX0h2xuVPfckjpDnTg)
+用十四个 Python 实战练习 Agent 的任务设计、意图路由、上下文组装、工具输出压缩、技术研究、SDK 工具调用、工具包构建、运行时闭环、会话历史管理、记忆存储、偏好应用、RAG 分块、本地检索与 RAG 评测、带文档权限的知识库。 [参考笔记](https://my.feishu.cn/docx/VytpdGqFGoX0h2xuVPfckjpDnTg)
 
 | 实战 | 练习内容 | 入口 |
 | --- | --- | --- |
@@ -14,6 +14,10 @@
 | 08 三工具 Runtime | 手写模型决策、权限校验、工具执行与观察闭环，评估超时和长结果 | [实战与评测](src/08_agent_runtime/README.md) |
 | 09 SDK Session | 用 `SQLiteSession` 在两次 `Runner.run` 之间保留对话历史 | [实战](src/09_agents_sdk_session/README.md) |
 | 10 SQLite Memory Store | 按用户和键写入、覆盖和读取文本记忆 | [实战](src/10_memory_store/README.md) |
+| 11 记住偏好的协会助手 | 用 Session 和有作用域的 Memory 管理示例语言，并从 checkpoint 恢复教程 | [实战](src/11_association_assistant/README.md) |
+| 12 RAG-FAQ | 按问答、章节、函数或类、表格行分块，检索并组装可引用的资料 | [实战](src/12_rag_faq/README.md) |
+| 13 最小本地检索系统 | 用 TF-IDF 检索中文文档，分层评估证据命中和答案依据 | [实战与评测](src/13_local_retrieval/README.md) |
+| 14 协会知识库 | 在可访问的协会资料上运行 BM25 与 TF-IDF，验证原文引用、无证据拒答和权限 | [实战与评测](src/14_association_knowledge/README.md) |
 
 ## 快速开始
 
