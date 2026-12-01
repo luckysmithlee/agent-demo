@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "local-retrieval-lab"
+version = "0.1.0"
+description = "用 TF-IDF 演示本地文本检索和 RAG 分层评估。"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["scikit-learn"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
