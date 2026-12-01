@@ -1,0 +1,8 @@
+[
+  {
+    "section": "项目提交要求",
+    "chunk_id": "standard-deliverables",
+    "queries": ["项目规范", "项目提交要求", "Python 练习项目需要提交什么"],
+    "text": "协会 Python 练习项目提交须包含 README、可公开的样例数据和自动化测试。"
+  }
+]
