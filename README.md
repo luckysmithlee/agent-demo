@@ -1,6 +1,6 @@
 # Agent 开发实战
 
-用二十个 Python 实战练习 Agent 的任务设计、意图路由、上下文组装、工具输出压缩、技术研究、SDK 工具调用、工具包构建、运行时闭环、会话历史管理、记忆存储、偏好应用、RAG 分块、本地检索与 RAG 评测、带文档权限的知识库、Mini Harness 设计、按需文件研究、Memory、RAG 与 Workspace 一体化、Skill 按需加载、MCP Server 基础，以及协会 MCP Server 开发。 [参考笔记](https://my.feishu.cn/docx/VytpdGqFGoX0h2xuVPfckjpDnTg)
+用二十一个 Python 实战练习 Agent 的任务设计、意图路由、上下文组装、工具输出压缩、技术研究、SDK 工具调用、工具包构建、运行时闭环、会话历史管理、记忆存储、偏好应用、RAG 分块、本地检索与 RAG 评测、带文档权限的知识库、Mini Harness 设计、按需文件研究、Memory、RAG 与 Workspace 一体化、Skill 按需加载、MCP Server 基础、协会 MCP Server 开发，以及 OpenAI Agents SDK 编排。 [参考笔记](https://my.feishu.cn/docx/VytpdGqFGoX0h2xuVPfckjpDnTg)
 
 | 实战 | 练习内容 | 入口 |
 | --- | --- | --- |
@@ -24,6 +24,7 @@
 | 18 协会 Skill Library | 按需加载八个 Skill，评估触发精确率、召回率、任务成功率和上下文开销 | [实战与评测](src/18_skill_loader/README.md) |
 | 19 第一个 MCP Server | 用官方 Python SDK 注册工具、资源模板和提示词，在 MCP Inspector 中调用 | [实战](src/19_mcp_server/README.md) |
 | 20 协会 MCP Server | 按角色暴露协会能力，验证发布审批、幂等重试和进程内测试 | [实战](src/20_association_mcp_server/README.md) |
+| 21 OpenAI Agents SDK | 用 `Agent` 和 `Runner` 执行工具调用，对照 Agents as Tools 与 Handoff 的控制权 | [实战](src/21_openai_agents_sdk/README.md) |
 
 ## 快速开始
 

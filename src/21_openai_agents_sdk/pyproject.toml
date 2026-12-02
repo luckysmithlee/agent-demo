@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "openai-agents-sdk-lab"
+version = "0.1.0"
+description = "用 OpenAI Agents SDK 练习工具调用、Manager 编排和 Handoff。"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["openai-agents>=0.26.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
