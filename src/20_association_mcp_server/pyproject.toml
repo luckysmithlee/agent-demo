@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "association-mcp-server-lab"
+version = "0.1.0"
+description = "用 MCP Python SDK 实现带角色过滤与发布审批的协会服务。"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["anyio>=4", "association-toolkit", "mcp[cli]>=2.3.0,<3", "pydantic>=2.7"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[tool.uv.sources]
+association-toolkit = { path = "../07_association_toolkit" }
+
+[tool.setuptools]
+py-modules = ["club_server", "club_service"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
