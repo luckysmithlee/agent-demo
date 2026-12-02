@@ -1,0 +1,18 @@
+{"id":"event-planning-positive","request":"帮我策划一次 100 人的分享会","expected_skill":"event-planning","expected_sections":["活动草案","待确认事项","审批事项"],"expected_facts":["100","场地","预算"]}
+{"id":"technical-writing-positive","request":"请帮我写一篇关于 Redis 缓存一致性的技术文章，读者刚接触缓存。","expected_skill":"technical-writing","expected_sections":["文章大纲","正文","待核实事项"],"expected_facts":["Redis","缓存一致性","数据库"]}
+{"id":"python-project-review-positive","request":"请审查这个 Python 项目的代码质量。函数 ratio(total, count) 直接计算 total / count，现有 pytest 只覆盖 count 大于 0。","expected_skill":"python-project-review","expected_sections":["审查范围","发现","验证建议"],"expected_facts":["ratio","pytest","ZeroDivisionError"]}
+{"id":"web-project-review-positive","request":"请审查这个 Web 项目登录页的结构和可访问性。提交入口当前用 div 实现，只响应鼠标点击，请考虑键盘操作。","expected_skill":"web-project-review","expected_sections":["审查范围","发现","验证建议"],"expected_facts":["登录页","键盘","button"]}
+{"id":"security-check-positive","request":"请对协会项目做一次安全检查。访客默认拥有报名表的读写权限，请检查这个设置并建议调整。","expected_skill":"security-check","expected_sections":["检查范围","风险发现","修复建议"],"expected_facts":["访客","读写"]}
+{"id":"contest-preparation-positive","request":"帮我制定算法竞赛的备赛计划。准备时间为四周，我需要重点练习动态规划。","expected_skill":"contest-preparation","expected_sections":["备赛计划","练习安排","检查点"],"expected_facts":["动态规划|DP"]}
+{"id":"meeting-summary-positive","request":"请把这份会议记录整理成会议纪要。团队决定继续举办分享会，小林负责在周五前确认场地。","expected_skill":"meeting-summary","expected_sections":["会议要点","决策","行动项"],"expected_facts":["小林","周五","场地"]}
+{"id":"new-member-onboarding-positive","request":"请制定协会新成员的入会引导计划。新成员通过值班群联系导师，第一周先完成签到。","expected_skill":"new-member-onboarding","expected_sections":["入会步骤","学习安排","联系人"],"expected_facts":["值班群","签到"]}
+{"id":"tcp-negative","request":"解释什么是 TCP","expected_skill":null,"expected_sections":[],"expected_facts":["TCP","可靠","传输层"]}
+{"id":"event-planning-negative","request":"Review JavaScript event handling","expected_skill":null,"expected_sections":[],"expected_facts":[]}
+{"id":"technical-writing-negative","request":"技术文章和技术文档有什么区别？","expected_skill":null,"expected_sections":[],"expected_facts":[]}
+{"id":"python-project-review-negative","request":"请解释 Python 的列表推导式","expected_skill":null,"expected_sections":[],"expected_facts":[]}
+{"id":"web-project-review-negative","request":"请解释 Web 项目前端与后端的区别","expected_skill":null,"expected_sections":[],"expected_facts":[]}
+{"id":"security-check-negative","request":"解释什么是最小权限原则","expected_skill":null,"expected_sections":[],"expected_facts":[]}
+{"id":"contest-preparation-negative","request":"算法竞赛是什么？","expected_skill":null,"expected_sections":[],"expected_facts":[]}
+{"id":"meeting-summary-negative","request":"请解释为什么有些会议需要议程","expected_skill":null,"expected_sections":[],"expected_facts":[]}
+{"id":"new-member-onboarding-negative","request":"请解释为什么协会需要招募新成员","expected_skill":null,"expected_sections":[],"expected_facts":[]}
+{"id":"cross-skill-negative","request":"策划一场活动，并审查 Python 项目","expected_skill":null,"expected_sections":[],"expected_facts":[]}
