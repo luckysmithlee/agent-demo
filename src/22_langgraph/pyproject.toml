@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "langgraph-practice-lab"
+version = "0.1.0"
+description = "用 LangGraph 练习显式状态图、人工审批与检查点恢复。"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "langgraph>=1.1,<2",
+    "langgraph-checkpoint-sqlite>=3,<4",
+    "typing-extensions>=4.7",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
