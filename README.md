@@ -1,6 +1,6 @@
 # Agent 开发实战
 
-用二十二个 Python 实战练习 Agent 的任务设计、意图路由、上下文组装、工具输出压缩、技术研究、SDK 工具调用、工具包构建、运行时闭环、会话历史管理、记忆存储、偏好应用、RAG 分块、本地检索与 RAG 评测、带文档权限的知识库、Mini Harness 设计、按需文件研究、Memory、RAG 与 Workspace 一体化、Skill 按需加载、MCP Server 基础、协会 MCP Server 开发、OpenAI Agents SDK 编排，以及 LangGraph 状态图与持久化编排。 [参考笔记](https://my.feishu.cn/docx/VytpdGqFGoX0h2xuVPfckjpDnTg)
+用二十八个 Python 实战练习 Agent 的任务设计、意图路由、上下文组装、工具输出压缩、技术研究、SDK 工具调用、工具包构建、运行时闭环、会话历史管理、记忆存储、偏好应用、RAG 分块、本地检索与 RAG 评测、带文档权限的知识库、Mini Harness 设计、按需文件研究、Memory、RAG 与 Workspace 一体化、Skill 按需加载、MCP Server 基础、协会 MCP Server 开发、OpenAI Agents SDK 编排、LangGraph 状态图与持久化编排、Deep Agents 长任务运行脚手架、Google ADK 2.x 工作流运行时、Microsoft Agent Framework 的 Harness 指令分层与会话执行、双框架技术调研对照、Skill、MCP 与两套运行框架的活动策划实战，以及 Research 和 Writer 的分工与评测。 [参考笔记](https://my.feishu.cn/docx/VytpdGqFGoX0h2xuVPfckjpDnTg)
 
 | 实战 | 练习内容 | 入口 |
 | --- | --- | --- |
@@ -26,6 +26,12 @@
 | 20 协会 MCP Server | 按角色暴露协会能力，验证发布审批、幂等重试和进程内测试 | [实战](src/20_association_mcp_server/README.md) |
 | 21 OpenAI Agents SDK | 用 `Agent` 和 `Runner` 执行工具调用，对照 Agents as Tools 与 Handoff 的控制权 | [实战](src/21_openai_agents_sdk/README.md) |
 | 22 LangGraph | 显式定义状态图和条件边，通过 SQLite 检查点跨进程恢复人工审批 | [实战](src/22_langgraph/README.md) |
+| 23 Deep Agents | 用 Agent Harness 检索协会资料，把证据写入虚拟工作区 | [实战](src/23_deep_agents/README.md) |
+| 24 Google ADK | 用 Gemini 调用会议室查询工具，再用 ADK 2.x Workflow 执行显式条件路由 | [实战](src/24_google_adk/README.md) |
+| 25 Microsoft Agent Framework | 分开编写 Harness 运行指令与研究 Agent 角色指令，在同一会话中规划、跟踪待办并执行 | [实战](src/25_microsoft_agent_framework/README.md) |
+| 26 双框架技术调研对照 | 用 OpenAI Agents SDK 和 LangGraph 搜索同一技术主题，输出三条带来源的结论，对照状态、追踪和续跑 | [实战](src/26_framework_comparison/README.md) |
+| 27 Skill → MCP → Agent Framework | 用同一活动策划 Skill 和 MCP 服务对照两套框架，验证资料核对、人工审批、幂等写入和触发指标 | [综合实战](src/27_skill_mcp_agent_framework/README.md) · [对比报告](src/27_skill_mcp_agent_framework/COMPARISON.md) |
+| 28 Research + Writer | Research 交付结构化证据，Writer 仅据此成文，分别评测研究和写作 | [实战与评测](src/28_research_writer_agents/README.md) |
 
 ## 快速开始
 

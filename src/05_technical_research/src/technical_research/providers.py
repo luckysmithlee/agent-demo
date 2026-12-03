@@ -27,8 +27,8 @@ SEARCH_TOOL = {
 }
 
 
-def build_completer() -> Callable[[list[dict]], dict]:
-    """使用仓库共用的 DeepSeek 配置构造单步模型调用。"""
+def build_completer(*, enable_search: bool = True) -> Callable[[list[dict]], dict]:
+    """构造 DeepSeek 单步模型调用，可省略搜索工具以隔离角色权限。"""
     settings = get_settings()
     if not settings.is_configured:
         raise RuntimeError("请在仓库根目录的 .env 中配置 DEEPSEEK_API_KEY")
@@ -38,16 +38,18 @@ def build_completer() -> Callable[[list[dict]], dict]:
     if urlsplit(settings.base_url).hostname == "api.deepseek.com" and model == "deepseek-v4.1-flash":
         model = "deepseek-flash"
 
+    tool_options = {"tools": [SEARCH_TOOL]} if enable_search else {}
+
     def complete(messages: list[dict]) -> dict:
         try:
             response = client.chat.completions.create(
                 model=model,
                 messages=messages,
-                tools=[SEARCH_TOOL],
                 response_format={"type": "json_object"},
                 extra_body={"thinking": {"type": "disabled"}},
                 temperature=0,
                 max_tokens=2200,
+                **tool_options,
             )
         except APIError as exc:
             status = getattr(exc, "status_code", None)

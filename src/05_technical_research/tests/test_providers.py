@@ -7,24 +7,30 @@ import pytest
 from technical_research import SearchHit, providers
 
 
+@pytest.mark.parametrize("enable_search", [True, False])
 @pytest.mark.parametrize(
     ("host", "expected"),
     [("api.deepseek.com", "deepseek-flash"), ("gateway.example.org", "deepseek-v4.1-flash")],
 )
-def test_request_model_for_official_endpoint_and_custom_gateway(monkeypatch, host, expected):
+def test_request_model_and_tools_for_official_endpoint_and_custom_gateway(monkeypatch, host, expected, enable_search):
     settings = SimpleNamespace(
         is_configured=True, api_key="test-key", model="deepseek-v4.1-flash", base_url=f"https://{host}",
     )
 
     def create(**kwargs):
         assert kwargs["model"] == expected
+        if enable_search:
+            assert kwargs["tools"] == [providers.SEARCH_TOOL]
+        else:
+            assert "tools" not in kwargs
         message = SimpleNamespace(model_dump=lambda **_: {"content": "{}"})
         return SimpleNamespace(choices=[SimpleNamespace(message=message)])
 
     client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
     monkeypatch.setattr(providers, "get_settings", lambda: settings)
     monkeypatch.setattr(providers, "OpenAI", lambda **_: client)
-    assert providers.build_completer()([]) == {"content": "{}"}
+    complete = providers.build_completer() if enable_search else providers.build_completer(enable_search=False)
+    assert complete([]) == {"content": "{}"}
 
 
 @pytest.mark.parametrize("event_stream", [False, True])

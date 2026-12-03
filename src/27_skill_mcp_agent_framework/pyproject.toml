@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "skill-mcp-agent-framework-lab"
+version = "0.1.0"
+description = "用同一个活动策划 Skill 和 MCP Server 对照两套 Agent Framework。"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "association-mcp-server-lab",
+    "association-toolkit",
+    "langgraph>=1.1,<2",
+    "langsmith>=0.3",
+    "mcp>=2.3,<3",
+    "openai>=3,<4",
+    "openai-agents>=0.26,<0.27",
+    "pydantic>=2.12.2,<3",
+    "skill-loader-lab",
+    "typing-extensions>=4.12.2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.uv.sources]
+association-mcp-server-lab = { path = "../20_association_mcp_server" }
+association-toolkit = { path = "../07_association_toolkit" }
+skill-loader-lab = { path = "../18_skill_loader" }
+
+[tool.setuptools]
+packages = ["event_practice", "event_practice.skills"]
+package-dir = {"" = "src", "event_practice.skills" = "skills"}
+
+[tool.setuptools.package-data]
+"event_practice.skills" = ["event-planning/SKILL.md", "event-planning/references/*.md", "event-planning/templates/*.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
