@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "google-adk-lab"
+version = "0.1.0"
+description = "用 Google ADK 练习函数工具和 2.x 工作流条件路由。"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["google-adk==2.15.1"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
