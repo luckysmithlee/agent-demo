@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>协会语音问答</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="identity">
+      <div class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <div>
+        <h1>协会语音问答</h1>
+        <p>活动、场地与制度</p>
+      </div>
+    </div>
+    <div id="connection" class="connection" role="status">连接中</div>
+  </header>
+
+  <div id="notice" class="notice" hidden>
+    <p id="notice-text" role="alert"></p>
+    <button type="button" id="reconnect" class="button button-small" hidden>重新连接</button>
+  </div>
+
+  <main>
+    <section class="chat card" aria-labelledby="chat-title">
+      <div class="panel-header">
+        <h2 id="chat-title">对话</h2>
+        <span id="turn-count" class="muted" hidden></span>
+      </div>
+      <div id="transcript" class="transcript" role="log" aria-label="对话记录" tabindex="0">
+        <div id="welcome" class="welcome">
+          <h3>你想了解什么？</h3>
+          <div class="prompts" aria-label="示例问题">
+            <button type="button" class="prompt" data-prompt="查询协会活动" disabled>查活动</button>
+            <button type="button" class="prompt" data-prompt="A201 可以容纳多少人？" disabled>查场地</button>
+            <button type="button" class="prompt" data-prompt="活动发布前由谁审批？" disabled>查制度</button>
+          </div>
+        </div>
+        <div id="messages"></div>
+      </div>
+
+      <form id="composer" class="composer">
+        <label class="sr-only" for="question">协会问题</label>
+        <textarea id="question" name="question" maxlength="500" rows="2" placeholder="输入一个协会问题" disabled></textarea>
+        <input type="file" id="audio-file" accept=".flac,.mp3,.mp4,.mpeg,.mpga,.m4a,.ogg,.wav,.webm" hidden>
+        <div id="file-preview" class="file-preview" hidden>
+          <span id="file-name"></span>
+          <button type="button" id="remove-file" class="button button-small" aria-label="移除录音">移除</button>
+        </div>
+        <div class="composer-actions">
+          <button type="button" id="choose-file" class="button" disabled>选择录音</button>
+          <button type="submit" id="send" class="button primary" disabled>发送问题</button>
+        </div>
+      </form>
+    </section>
+
+    <aside class="workbench" aria-label="审批与工具">
+      <section id="approval" class="card approval" aria-labelledby="approval-title" hidden>
+        <div class="panel-header">
+          <h2 id="approval-title">录音外发审批</h2>
+          <span class="tag tag-pending">待授权</span>
+        </div>
+        <p id="approval-action"></p>
+        <dl>
+          <div><dt>录音</dt><dd id="approval-file"></dd></div>
+          <div><dt>接收方</dt><dd id="approval-destination"></dd></div>
+        </dl>
+        <div class="approval-actions">
+          <button type="button" id="approve" class="button primary">授权并转写</button>
+          <button type="button" id="reject" class="button">拒绝</button>
+        </div>
+      </section>
+
+      <section class="card tools" aria-labelledby="tools-title">
+        <div class="panel-header">
+          <h2 id="tools-title">本轮工具</h2>
+          <span id="tool-status" class="tag" role="status">待提问</span>
+        </div>
+        <p id="tools-empty" class="muted">开始提问后，这里会显示查询进度。</p>
+        <ol id="tool-list" class="tool-list" aria-label="工具调用状态"></ol>
+        <button type="button" id="interrupt" class="button interrupt" hidden>打断本轮</button>
+      </section>
+
+      <p class="scope"><strong>只读查询</strong> · 活动发布、删除与报名均不可执行。</p>
+    </aside>
+  </main>
+</body>
+</html>

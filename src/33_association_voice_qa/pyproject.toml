@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "association-voice-qa"
+version = "0.1.0"
+description = "查询协会活动、场地和制度的只读语音问答 Agent。"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["association-toolkit"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+voice = ["openai>=3.58"]
+
+[tool.uv.sources]
+association-toolkit = { path = "../07_association_toolkit" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+association_voice_qa = ["static/*.html", "static/*.css", "static/*.js"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "../07_association_toolkit/src"]

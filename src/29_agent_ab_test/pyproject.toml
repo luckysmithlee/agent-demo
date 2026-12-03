@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-ab-test-lab"
+version = "0.1.0"
+description = "在同一批 30 个任务和同一份证据池上对照单 Agent 与多 Agent。"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["agent-common", "openai>=1.0", "pydantic>=2"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.uv.sources]
+agent-common = { path = "../..", editable = true }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "../.."]

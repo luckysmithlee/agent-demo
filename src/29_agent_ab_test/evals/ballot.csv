@@ -1,0 +1,220 @@
+﻿task_id,question,left_answer,right_answer,winner,note
+asyncio-taskgroup,Python asyncio 的任务取消如何传播，TaskGroup 如何处理子任务失败？,asyncio 的取消是协作式的：调用 Task.cancel() 后，任务会在下一个挂起点（通常是 await）收到 asyncio.CancelledError；该异常直接继承 BaseException，因此普通 except Exception 不会捕获它。推荐用 try/finally 做清理，若显式捕获了 CancelledError，清理完成后一般应重新抛出，否则会破坏 TaskGroup、asyncio.timeout() 等基于取消实现的结构化并发组件；确实要吞掉取消时需同时调用 uncancel() 清除取消状态。取消会沿 await 链向上传播：被 await 的子协程/任务同样在挂起点收到 CancelledError，因此取消一个任务会连带取消它正在等待的内部任务（除非内部任务被 shield 保护）。TaskGroup 的失败处理：任一子任务抛出非 CancelledError 的异常（或 async with 主体抛出异常）时，第一次发生即取消组内其余未完成任务并等待它们结束，同时不再允许新增任务；若 async with 主体仍在执行，包含该语句的任务本身也会被取消，但该 CancelledError 只中断 await，不会冒出 async with 语句。所有任务结束后，非取消类异常（包括主体退出的异常，除非是 CancelledError）被合并为 ExceptionGroup/BaseExceptionGroup 抛出，即使只有一个子任务失败也会被包装，所以普通 except SomeError 捕获不到，需用 except* 按类型过滤，未匹配的异常会作为残余组重新抛出。KeyboardInterrupt/SystemExit 会被特殊处理：仍取消并等待其余任务，但之后单独抛出。注意“TaskGroup 收集所有错误”只在狭义上成立——它收集的是取消生效前已经发生的错误，同一调度窗口内失败的任务都会进入组内。,"在 asyncio 中，取消是协作式的：任务被取消后，会在下一次获得执行机会时收到 asyncio.CancelledError；协程通常用 try/finally 做清理，若显式捕获 CancelledError，清理完成后一般应继续向上传播。由于 CancelledError 直接继承 BaseException，大多数代码无需专门处理它。TaskGroup、asyncio.timeout() 等结构化并发组件内部依赖取消机制，若协程吞掉 CancelledError 可能导致其行为异常；用户代码一般不应调用 uncancel()，若确实要抑制 CancelledError，必须同时调用 uncancel() 以彻底清除取消状态。
+
+TaskGroup 的失败处理：当任一子任务以非 asyncio.CancelledError 的异常失败（或 async with 主体以异常退出，同样处理）时，首次发生会取消组内其余未完成任务并等待它们结束，且不再允许向组内添加新任务；若 async with 主体仍在执行（__aexit__ 尚未调用），直接包含该 async with 的任务也会被取消，产生的 CancelledError 会中断 await 但不会冒出 async with 语句。所有任务结束后，非取消类异常（包括主体退出时的异常，除非是 CancelledError）会被合并为一个 ExceptionGroup 或 BaseExceptionGroup 并抛出；即使只有一个失败也会被包装，因此普通 except SomeError 捕获不到，需用 except* 按类型过滤，未匹配的残余异常组会自动重新抛出。若某任务以 KeyboardInterrupt 或 SystemExit 失败，组仍会取消并等待其余任务，但随后会重新抛出该异常（而非包装进组）。取消是协作式的：被取消的协程在 await 等挂起点收到 CancelledError，finally 块仍会执行以释放资源。",,
+btree-lsm,B+ 树和 LSM 树在写放大、读放大和空间放大上有什么权衡？,B+ 树与 LSM 树的核心权衡在于：B+ 树采用原地更新，读放大低、空间放大低，但写放大高；LSM 树采用追加写和后台 compaction，写放大低（顺序写），但读放大和空间放大较高，且具体数值强烈依赖 compaction 策略（leveled 与 tiered）和工作负载。三者构成 RUM（Read-Update-Memory）权衡，无法同时最优。,"在闪存存储、忽略寻道成本的前提下，B+ 树与 LSM 树在三种放大上的权衡可概括为：
+
+1) 写放大：LSM 树靠追加写入获得高写入吞吐，但周期性 compaction 会反复重写数据——一条新写入 level 0 的键值对在每层被重写约 10–11 次，因此写放大通常显著高于 B+ 树的原地更新（后者只重写被修改的页）。但 B+ 树的写放大主要来自脏页刷盘，可能非常严重：在 8KB 页中修改 32B 记录再刷盘，写放大可达 8KB/32B=256。反过来，当 B+ 树拥有极大缓存（足以容纳大部分或全部数据）并使用很大的 redo log，或平均记录较大（如 ≥512B）时，B+ 树的写放大可能远低于 LSM 树；这也解释了 LSM 树通常被面向“远大于内存的数据集 + 较小平均记录”的系统采用。
+
+2) 读放大：理论上点查询最坏情况读放大两者都约为 1 个数据块（假设 B+ 树非叶层全在缓存、LSM 除最大层数据块外均在缓存）。但 LSM（leveled compaction）需要额外缓存 bloom filter，不过其压缩率更好，缓存需求与聚簇 B+ 树相近。
+
+3) 空间放大：RUM 框架把空间放大定义为（数据+元数据+碎片）/基础数据量，可用于对比两类结构；compaction 策略直接决定 LSM 的空间放大、写放大、点查与范围查询性能及删除性能。
+
+总体权衡：LSM 以更高的写放大（compaction 反复重写）换取追加写的高吞吐，并需额外元数据（bloom filter）辅助读；B+ 树原地更新写放大来源不同（脏页刷盘），在缓存极大或记录较大时写放大可占优，点查读放大最坏约 1 块。",,
+cors-preflight,浏览器的 CORS 预检请求在什么情况下发送，它检查哪些响应头？,浏览器在跨源请求被判定为“需要预检”（即非简单请求）时，会自动发送一个 OPTIONS 预检请求，用来确认服务器是否理解 CORS 协议、是否允许实际请求所用的方法与头部；简单请求不会触发预检。规范要求对可能对服务器数据产生副作用的方法（尤其是 GET 以外的方法，或使用特定 MIME 类型的 POST）进行预检。预检请求携带 Origin、Access-Control-Request-Method，以及可选的 Access-Control-Request-Headers，且本身不携带凭据（如 Cookie 或 Authorization 头）。预检响应必须为 2xx 状态码（常用 204），浏览器会检查其中的响应头：Access-Control-Allow-Origin（须匹配请求 Origin，或为 *，但带凭据时不能用 *）、Access-Control-Allow-Methods（须包含 Access-Control-Request-Method 指定的方法）、Access-Control-Allow-Headers（须包含 Access-Control-Request-Headers 列出的非简单头）；此外，当请求带凭据时 Access-Control-Allow-Credentials 须为 true，Access-Control-Max-Age 为可选，用于缓存预检结果。,CORS 预检请求（preflight）是浏览器自动发出的 OPTIONS 请求，用于在发送“非简单请求”之前向服务器确认是否允许该跨域请求。它只在请求不满足“简单请求”条件时发送：即使用了 GET/HEAD/POST 以外的方法（如 PUT、DELETE、PATCH），或使用了简单请求之外的请求头（如自定义头、Authorization），或 POST 的 Content-Type 不是 application/x-www-form-urlencoded、multipart/form-data、text/plain 之一。预检请求本身携带 Origin、Access-Control-Request-Method，以及可选的 Access-Control-Request-Headers，且不携带 Cookie 等凭据。服务器需以 2xx（通常 204）响应，并返回 Access-Control-Allow-Origin、Access-Control-Allow-Methods、Access-Control-Allow-Headers（若请求带非简单头）、Access-Control-Max-Age（缓存预检结果时长），涉及凭据时还需 Access-Control-Allow-Credentials。,,
+dns-resolution,DNS 递归解析和迭代解析有什么区别，TTL 起什么作用？,递归解析与迭代解析的区别在于“谁负责继续追问”。递归查询中，被查询的 DNS 服务器必须返回最终结果（解析出的地址）或错误，不能只把客户端转介给别的服务器，它要自己继续向其他服务器查询直到得到答案；这类查询通常由客户端（如操作系统解析器）发给本地递归解析器。迭代查询中，被查询的服务器只返回它当前掌握的最佳答案，通常是转介到更接近目标的另一台服务器，由发起方自己逐级继续查询；这类查询通常发生在 DNS 服务器之间。因此递归把负担放在服务器端、客户端负担小，迭代把负担放在客户端、服务器负担小；多数根服务器和顶级域服务器不响应递归请求，只做转介。递归解析通常更快，因为递归解析器会按 TTL 缓存最终答案。TTL 是资源记录的最大存活时间，取值 0 到 2^31-1，同一 RRset 内所有记录的 TTL 必须相同；它规定该记录在被丢弃或再次向信息源查询之前可被缓存的时间间隔（秒），缓存解析器据此决定缓存多久而无需重新查询。缓存运营方也可出于运维策略缩短 TTL（故称“最大”存活时间）；解析器还可启用 TTL 预取，在记录过期前刷新以延长 TTL，避免缓存空缺；设置最小 TTL 属违反协议，但可降低极低 TTL 记录的负载。,递归解析与迭代解析的核心区别在于“谁负责继续追问”：递归查询中，被查询的服务器必须替客户端把名字解析到底（自己再去问其他服务器），最终返回答案或错误；迭代查询中，被查询的服务器只返回它当前掌握的最佳答案——通常是更接近目标的另一台服务器的引用（referral），由客户端自己继续逐级追问。实践中，客户端（stub resolver）通常向本地递归解析器发递归查询，而递归解析器在向根、TLD、权威服务器查询时使用迭代查询。TTL（Time To Live）是资源记录可被缓存的时间（秒），决定缓存条目在必须重新向数据源查询或丢弃之前能保留多久；它使递归解析器能缓存答案从而加快后续解析，同时限制陈旧数据的影响范围。TTL 是“最大”存活时间，缓存运营方可以出于运维目的缩短它；同一 RRset 内各记录的 TTL 必须相同。,,
+docker-isolation,Docker 用哪些 Linux 内核机制实现隔离，镜像分层如何工作？,"Docker 的隔离与镜像分层分别建立在两组 Linux 内核机制之上。
+
+**一、隔离机制**
+
+1. **Namespaces（隔离视图）**：Docker 为每个容器创建一组 namespace，使容器内进程只能看到属于自己的资源视图，看不到外部。Docker 使用的包括 pid（进程隔离）、net（网络接口）、ipc、mnt（文件系统挂载）、uts（主机名）等。namespace 通过 clone()（带 CLONE_NEW* 标志创建新进程及其 namespace）、unshare()（把当前进程移入新 namespace）、setns()（加入已有 namespace）来创建与加入。
+
+2. **Cgroups（资源约束与计量）**：namespaces 只负责“看得见什么”，不限制内存、CPU 或进程数；cgroups 负责“能用多少”，对一组进程施加内存上限、CPU 权重与配额、I/O 带宽、进程数（pids）限制以及 devices 控制，并提供计量数据。概括即“namespaces 隔离、cgroups 约束”。
+
+3. **联合/联合挂载文件系统**：Docker 还利用 union file system（如 OverlayFS）为容器构建根文件系统，使容器拥有私有的根文件系统视图，同时避免为每个容器复制全部文件。
+
+需要说明：现有证据片段未给出 capabilities 与 seccomp 的具体细节，因此本回答不对这两项展开。
+
+**二、镜像分层与 copy-on-write**
+
+1. **镜像是有序的只读层栈**：镜像不是一个大文件，而是按顺序堆叠的层，每层记录一组文件系统变更（新增、修改、删除的文件）。每条会改动文件的 Dockerfile 指令生成一层，层一旦创建就不再改变。
+
+2. **按内容摘要存储、跨镜像共享**：每层以其内容的摘要存储，两个完全相同的层就是同一层、只存一份；任何 `FROM node:22` 构建的镜像都会复用 node:22 的层，而不是复制它们。
+
+3. **容器增加一个可写层（copy-on-write）**：镜像层只读，Docker 启动容器时在镜像层之上加一个薄的可写层，并把整个层栈呈现为单一文件系统。读取时落到含有该文件的最高层；写入（包括修改来自镜像的文件）则落在可写层中。多个容器共享同一镜像的只读层，各自拥有自己的小可写层。
+
+4. **overlay2 的映射方式**：overlay2 基于 OverlayFS 联合挂载。镜像层作为 lowerdir（只读），容器层作为 upperdir（可写），统一视图通过 merged 目录暴露，即容器的挂载点。当 upperdir 与 lowerdir 含同名文件时，upperdir 中的文件遮蔽 lowerdir 中的同名文件。由于 OverlayFS 本身只支持两层，多层镜像层需要先被折叠/组合成单个 lowerdir 才能使用。",Docker 的隔离依赖 Linux 内核的命名空间（namespaces）与 cgroups 两大机制：命名空间负责“隔离”，让每个容器进程看到独立的 PID、网络、挂载、IPC、UTS（主机名）、用户等资源视图；cgroups 负责“约束”，对一组进程施加内存、CPU、I/O 带宽、进程数等资源上限，防止单个容器耗尽整机资源。文件系统层面，容器通过构建独立 rootfs 并 chroot/pivot_root 进入，配合挂载命名空间实现私有文件系统视图。镜像分层则基于联合文件系统（union filesystem / union mount）：镜像由一系列只读层按顺序堆叠而成，每层记录文件的新增、修改与删除，Docker 用联合挂载把各层透明叠加成单一连贯文件系统；层按内容摘要存储，相同层只存一份并在镜像间共享；容器启动时在镜像只读层之上再加一个薄的可写层，读操作从最上层向下穿透，写操作（包括修改镜像中的文件）都落在可写层，从而实现写时复制式的分层复用。overlay2 是常用的存储驱动，其 lowerdir 对应镜像层、upperdir 对应容器可写层、merged 为统一视图，同名文件以 upperdir 为准。,,
+git-merge-rebase,Git merge 和 rebase 如何改变提交历史，各适用于什么协作场景？,两者解决的是同一个问题——把一个分支的改动整合进另一个分支，但方式截然不同。git merge 保留两条分支的原始提交，并在分叉点之后创建一个有两个父提交的合并提交（merge commit），因此历史呈分叉/菱形结构，完整保留了真实开发线与合并记录；非快进合并会走三方合并并生成合并提交，冲突时暂停等待解决。git rebase 则是把源分支上的提交（补丁）移植/重放到目标分支的新基底上，生成内容相同但哈希不同的新提交（A'、B'、C'），不创建合并提交，因此历史是线性的、更简洁，但丢失了合并记录信息，且原提交被替换。协作场景上：merge 是非破坏性操作，适合共享/公共分支与团队协作，例如把 main 的更新并入功能分支、或把完成的功能分支合入主干；rebase 会重写历史，适合本地、尚未推送的私有分支，用于提交前整理、压缩、重排提交，或让功能分支线性跟随目标分支以获得干净历史、便于审查与调试；GitLab 文档明确警告 rebase 会重写历史，在共享分支上可能引发冲突和复杂问题，建议对共享分支改用 pull/merge 而非 rebase。,merge 与 rebase 解决的是同一个问题——把一个分支的改动整合进另一个分支，但方式不同。merge 保留两条分支的完整历史，并在分叉处生成一个有两个父提交的合并提交（三方合并），历史呈菱形/非线性，但它是非破坏性操作，不改变已有提交。rebase 则把当前分支上的提交“移植”到目标分支最新提交之上，生成全新的提交（哈希改变），得到一条线性、干净的历史，代价是丢失合并记录、重写了历史。因此实践中的分工是：在共享/公共分支（如 main、已推送并被他人使用的分支）上使用 merge，避免重写他人依赖的历史；在个人本地特性分支上，用 rebase 追平主干或整理提交（交互式 rebase 可 squash、reword、reorder、split），让评审和调试更清晰，之后再以 merge（或 fast-forward）合入主干。,,
+go-scheduler,Go 的 GMP 调度模型如何工作，goroutine 如何被抢占？,"Go 的调度器围绕 G、M、P 三个结构（合称 GMP）工作。G（goroutine）是一段并发执行的用户代码及其栈和执行状态；M（machine）是操作系统线程，是真正在 CPU 上执行指令的实体；P（processor）是逻辑处理器，代表运行 Go 代码所需的资源和许可，其数量由 GOMAXPROCS 决定。三者关系可概括为：M 必须持有 P 才能运行 G，因此 P 的数量是 Go 代码并行度的上界。每个 P 有一个容量为 256 的本地运行队列存放就绪的 G，另有一个所有 P 共享的全局运行队列；持有 P 的 M 从队列头部取出 G 执行。当 P 发现本地队列和全局队列都为空时，会从另一个 P 那里偷取一半的 G（work stealing）。此外还有自旋的 M（sched.nmspinning），其维护的不变量是工作守恒：当有工作提交且存在空闲 P 时，必须存在或创建一个自旋的 M。
+
+抢占方面：调度循环只有在 goroutine 主动让出、阻塞、进入系统调用或退出时才会重新获得控制权；不配合的 goroutine 会一直占用 P，因此运行时需要抢占。抢占的难点在于中断落点必须让 GC 能正确解析栈、调度器能正确恢复。Go 1.2 之前只有协作式抢占（借用栈检查）；Go 1.14 起引入基于信号的异步抢占：sysmon 后台线程周期性检查各 P 的 schedtick，若某 P 的 schedtick 未变化且距上次记录已过 10ms（forcePreemptNS），就向该 P 上运行的 G 发送抢占请求；被抢占的 G 回到全局运行队列。preempt.go 区分同步安全点（运行中的 goroutine 主动检查抢占请求）与异步安全点（可发生在用户代码任意指令处）。","Go 的调度器由 G、M、P 三个结构组成：G 是 goroutine，包含用户代码、栈和执行状态；M 是操作系统线程，真正执行指令；P 是逻辑处理器，代表运行 Go 代码所需的资源和许可，其数量由 GOMAXPROCS 决定。核心不变式是“M 必须持有 P 才能运行 G”，因此 P 的数量就是 Go 代码并行度的上限。每个 P 有一个容量为 256 的本地运行队列，另有一个全局运行队列；持有 P 的 M 从队列头部取 G 执行。当 P 的本地队列和全局队列都为空时，它会从其他 P 那里偷取一半的 G，这就是 work stealing（工作窃取）。负载均衡的主动权在空闲处理器一侧，因此当所有处理器都有工作时，不会发生任务迁移。调度循环 findRunnable 依次检查本地队列、全局队列、网络轮询器和其他 P；如果全部为空，就让 M 自旋或休眠，等待被唤醒。当 M 进入系统调用时，它会把 P 交回空闲 P 池，返回后再重新获取 P；对于可能长时间阻塞的系统调用，则把 P 移交给另一个 M。
+
+抢占方面：调度循环只有在 goroutine 主动让出、阻塞、进入系统调用或退出时才能重新获得控制权；如果 goroutine 不做这些事，就会一直占用 P，因此运行时需要抢占机制。Go 1.2 之前只有协作式抢占，即借用栈检查（morestack）在函数调用处设置安全点；这导致 `go func(){ for {} }()` 这类无函数调用的死循环无法被抢占。Go 运行时不为每个 goroutine 设置定时器中断，时间片由计数器 p.schedtick 和后台线程共同约束：系统监控线程 sysmon 周期性记录各 P 的 schedtick，若发现某个 P 的计数与上次相同且已过 10ms（forcePreemptNS），就向该 P 上运行的 G 发送抢占请求；被抢占的 G 回到全局运行队列，P 转而执行其他 G。抢占点分为同步安全点（运行中的 goroutine 主动检查抢占请求）和异步安全点（可发生在用户代码的任意指令处，由信号触发）。",,
+graphql-resolution,GraphQL 如何把一个查询解析成多个数据源的结果，N+1 问题怎么解决？,GraphQL 的执行引擎按查询结构逐字段“解析”（resolution）：执行器遍历 schema，为每个被请求的字段调用对应的 resolver 函数，并把父字段 resolver 返回的数据传给子字段 resolver，最终结果形状与查询一致；每个字段的 resolver 可以各自去访问不同的后端数据源（数据库、微服务等），因此一个查询能聚合多个数据源的结果。由于 GraphQL.js 中每个字段 resolver 独立执行、没有内置协调或自动批处理，嵌套字段（如 posts 列表里每个 post 的 author）会为每个父项各发一次请求，形成 N+1 问题：1 次取列表 + N 次取关联数据，延迟随列表长度线性增长、随嵌套深度指数增长。标准解法是批处理（batching）+ 缓存（caching），典型工具是 Facebook 的 DataLoader：把短时间内多个针对同一后端的请求收集起来，合并成一次请求发给数据库或微服务，并缓存已加载对象以避免重复查询；实践中应为每个请求、每种资源类型创建 loader，并在所有可能触发 N+1 的 resolver 中一致使用，缓存作用域限定在单次请求内（跨请求缓存需按鉴权上下文做 key，否则可能泄露数据）。,"GraphQL 服务器把一次查询解析到多个数据源，靠的是执行引擎按查询结构逐字段调用 resolver：每个类型上的每个字段都由服务器开发者编写的 resolver 函数支撑，执行器沿查询结构把父字段 resolver 返回的数据传给子字段 resolver，并且只解析客户端请求的字段，最终结果形状与查询一致。因此同一个查询的不同字段可以分别落到数据库、微服务等不同底层数据源，由各自的 resolver 负责取值。
+
+N+1 问题正是这种“每个字段独立解析、resolver 之间没有内置协调或自动批处理”的模型带来的：处理列表时先发 1 次请求取回 N 个条目，再为每个条目各发一次后续请求，共 N+1 次；典型场景是 posts 返回 10 条、每条单独查 author，产生 11 次数据库调用，即使多个条目共享同一 author 也会重复查询。症状包括向数据存储发送大量相似请求、延迟随列表长度线性增长、随嵌套深度增长、数据库或下游服务负载出现尖峰，极端情况下可能导致拒绝服务。
+
+标准解法是 DataLoader 式的批处理：把同一类对象的解析推迟到后续阶段，将同一字段的请求收集起来合并成一次批量查询，把 N+1 次调用降为 1 次批量调用；此外 DataLoader 在取回对象后进行缓存，后续需要同一对象时直接命中缓存、跳过执行，这主要是在 batching 之上的优化。实现要点是每个请求、每种资源类型各创建一个 loader，并确保所有可能触发 N+1 的 resolver 都使用它；使用不一致会导致批次碎片化、性能下降，跨请求缓存若未按认证上下文设置 key 可能造成数据泄漏。",,
+grpc-http2,gRPC 为什么基于 HTTP/2，它如何支持双向流式调用？,gRPC 选择 HTTP/2 作为传输层，是因为 HTTP/2 提供了长连接、多路复用（单连接上并发多个 stream）、帧化的双向数据传输和独立的半关闭语义，这些正好映射到 gRPC 的 channel/RPC/message 模型：一个 channel 可承载多个 RPC，每个 RPC 对应一个 HTTP/2 stream，每个 message 以长度前缀消息的形式放在 DATA 帧中。双向流式调用就是在一个 HTTP/2 stream 上，客户端与服务端各自独立地发送和接收消息序列，互不等待，各自用 END_STREAM 标志半关闭自己的发送方向，直到双方都结束。,"gRPC 选择 HTTP/2 作为传输层，核心原因是 HTTP/2 的流（stream）与长连接框架天然契合 RPC 语义：HTTP/2 的流允许在单条连接上并发多个会话，gRPC 的 channel 在此基础上进一步扩展到多条并发连接上的多个流；每个 RPC 对应一个 HTTP/2 流，每个流可承载多条消息。HTTP/2 的长连接框架使 gRPC 能保持连接存活、健康并得到充分利用，从而支撑高性能的跨服务通信。在消息承载上，gRPC 的请求头直接使用 HTTP/2 的 HEADERS/CONTINUATION 帧，消息体用 DATA 帧承载带长度前缀的消息，状态则用 trailers 承载。
+
+双向流式调用的支持关键在于 HTTP/2 允许每个端点独立半关闭流：客户端在最后一个 DATA 帧上设置 END_STREAM 表示“发送完毕”，而流保持打开直到服务端响应并发出自己的 END_STREAM，这正是客户端流和双向流式 RPC 的基础；同时 HTTP/2 保证同一流内帧有序，因此流式消息按发送顺序到达。在 gRPC 层面，双向流式 RPC 中客户端与服务端各自通过一个读写流独立地发送消息序列，双方可以按任意顺序读写（例如服务端可先收完所有客户端消息再回复，或交替读写），且每个流内部的消息顺序得到保证；在 proto 中用 stream 关键字同时修饰请求和响应来声明，例如 rpc RouteChat(stream RouteNote) returns (stream RouteNote)。",,
+http-caching,HTTP 缓存如何判断新鲜度，ETag 和 If-None-Match 如何工作？,HTTP 缓存判断新鲜度的核心是比较响应的 age（自源服务器生成或成功验证以来经过的时间）与 freshness lifetime（新鲜期）。若 age 未超过新鲜期，响应为“新鲜”，缓存可直接复用而无需联系源服务器；否则为“过期”（stale），必须验证或不得复用。新鲜期由源服务器通过 Expires 响应头或 Cache-Control 的 max-age 响应指令显式给出；没有显式过期时间时，缓存可自行分配启发式过期时间。当缓存条目过期时，客户端可用条件请求进行验证：ETag 是标识资源某一版本实体标签的响应头，值由服务器任意生成（如正文哈希或版本号），资源变化时必须生成新 ETag。客户端把缓存的 ETag 放入 If-None-Match 请求头发给服务器；服务器将其与当前资源的 ETag 比较：若匹配（资源未改变），对 GET/HEAD 返回 304 Not Modified（无响应体），并附带本应在 200 响应中发送的 Cache-Control、Content-Location、Date、ETag、Expires、Vary 等头；若不匹配，返回 200 及完整资源。对会修改服务器状态的方法（如 PUT），条件失败时返回 412 Precondition Failed。ETag 比较使用弱比较算法（内容等价即可，无需逐字节相同）；与 If-Modified-Since 同时使用时，若服务器支持，If-None-Match 优先。,HTTP 缓存判断新鲜度的核心是“年龄（age）与新鲜期（freshness lifetime）的比较”：响应的 age 未超过 freshness lifetime 即为 fresh，可直接复用而无需联系源服务器；超过则为 stale，需要重新验证或重新获取。新鲜期主要由源服务器通过 Expires 头或 Cache-Control 的 max-age 指令给出显式过期时间；若没有显式过期时间，缓存可自行分配启发式过期时间（heuristic expiration time）。ETag 是响应头，标识某个资源特定版本的实体标签，值由服务器任意生成（如内容哈希或版本号）；资源变化时必须生成新的 ETag。当缓存条目已 stale 时，客户端/缓存把缓存的 ETag 值放入 If-None-Match 请求头发起条件请求；服务器比较该值与当前资源的 ETag，若匹配（资源未变）则返回 304 Not Modified 且无响应体，从而刷新缓存新鲜度、节省带宽；若不匹配则返回 200 及完整新内容。对 GET/HEAD，条件失败（即 ETag 匹配）返回 304；对其他会修改资源的方法，条件失败返回 412 Precondition Failed。ETag 比较使用弱比较算法（内容等价即可，无需逐字节相同）；当 If-None-Match 与 If-Modified-Since 同时出现且服务器支持时，If-None-Match 优先。,,
+http2-multiplexing,HTTP/2 的多路复用如何工作，为什么它仍受 TCP 队头阻塞影响？,HTTP/2 的多路复用机制是：把每条 HTTP 消息拆成二进制帧，每个帧带流标识符（stream ID），在单条 TCP 连接上交错发送不同流的帧，因此多个请求/响应可以同时在途、甚至在线路上交错，一个慢响应不再阻塞其他响应，客户端每个源只需一条连接。流是连接内的逻辑双向字节通道，帧是最小传输单位；流控分别作用于单个流和整条连接，防止同一连接上的流相互破坏性干扰。但它只把队头阻塞从应用层下移了一层：所有帧仍走同一条 TCP 字节流，而 TCP 按字节序可靠有序交付，一旦某个 TCP 段丢失，后续所有段（包括属于其他流的帧）都必须等重传与重排，RFC 9113 明确声明不处理 TCP 队头阻塞。因此单连接在高丢包下可能反而成为瓶颈：HTTP/1.1 的六条连接丢一个段只卡一个响应，HTTP/2 一条连接则卡住全部并削减唯一的拥塞窗口。此外，当流推进速度不一致时（如中间设备把多个客户端连接合并到一条 H2 连接），H2 自身也会出现队头阻塞，而按流的流控对此通常无效。,HTTP/2 的多路复用通过二进制分帧层实现：一条 TCP 连接上承载多个并发的“流”（stream），每个流是双向字节流，可携带一条或多条消息；消息被切分为更小的二进制帧，帧头带有流标识符，因此不同流的帧可以在同一连接上交错发送、在接收端按流重新组装，从而让多个请求/响应同时在途，客户端每个源只需一条连接，消除了 HTTP/1.x 应用层的请求排队（waterfall）。但 HTTP/2 并未解决传输层的队头阻塞：所有流的帧仍复用同一条 TCP 字节流，TCP 保证按序交付，一旦某个报文段丢失，后续已到达的字节也必须等待重传填补空洞才能交付给 HTTP/2 层，于是所有流一起被阻塞；而且 HTTP/2 只用一条连接，丢包时不仅阻塞全部流，还只有一个拥塞窗口可用，在高丢包网络下单条多路复用连接反而可能成为性能瓶颈，甚至不如 HTTP/1.1 的多连接。RFC 9113 明确说明 TCP 队头阻塞不在本协议解决范围内。HTTP/2 的流控（流级与连接级）只能防止流之间相互破坏性干扰，无法绕过 TCP 的按序交付限制。,,
+http3-hol,相比 HTTP/2，HTTP/3 如何减少传输层的队头阻塞？,HTTP/2 在应用层实现了多路复用（多个逻辑流共享一条 TCP 连接），但 TCP 只提供单一、严格有序的字节流，且对上层流一无所知。因此一旦某个 TCP 段丢失，接收端 TCP 必须阻塞其后所有字节（包括已完整到达的、属于其他流的字节），直到重传填补空洞——这就是传输层队头阻塞（HOL blocking），它会让该连接上所有 HTTP/2 流一起停顿。HTTP/3 把多路复用下沉到 QUIC：QUIC 为每条流维护独立的、有序的字节空间与重组逻辑，可靠性按流提供，而拥塞控制仍作用于整条连接。于是丢包只影响该包中承载数据的那些流，其他流可继续交付给应用，从而消除了流与流之间的传输层队头阻塞。需要注意边界：QUIC 只消除流间的 HOL 阻塞，不消除流内的有序交付约束；若一个 QUIC 包中合并了多条流的数据，该包丢失仍会同时阻塞这些流（实现上建议尽量减少每包合并的流数）；此外应用层自身的资源依赖（如必须先拿到 A 才能用 B）和头部压缩状态更新仍可能造成阻塞。,"HTTP/2 把多路复用做在应用层：它在单条 TCP 连接上定义多个逻辑流，但这些流最终都映射到 TCP 的单一、严格有序的字节流上。TCP 本身只处理一个不透明的字节流，并不知道上层有哪些资源流，所以一旦某个报文段丢失，接收端 TCP 必须阻塞该连接上所有后续字节（包括已经完整到达的其他流的数据），直到缺口被重传——这就是传输层队头阻塞（HOL blocking），HTTP/2 无法消除它。
+
+HTTP/3 把多路复用下沉到传输层，直接使用 QUIC 的流。QUIC 是“流感知”的：它为每个流提供独立的有序字节空间和独立重组，在流内保证可靠、按序交付，但跨流不保证顺序。因此当某个包丢失时，只有承载了该包数据的流需要等待重传，其他流可以继续推进，接收端可以在流 A 仍有缺口时把流 B 的字节交给应用，因为 A 的缺失数据并不约束 B 的偏移。RFC 9114 也明确 HTTP/3 依赖 QUIC 提供每流可靠、按序交付，并把流的生命周期与流控委托给 QUIC。
+
+需要说明两点局限：第一，QUIC 只消除流与流之间的队头阻塞，并不消除单个流内部的顺序保证（流内仍按序交付）；第二，如果多个流的数据被放进同一个 QUIC 包，丢该包会同时阻塞这些流，因此实现应尽量减少每包承载的流数。此外，应用层自身的资源依赖（例如资源 B 必须等资源 A 到达后才能使用）仍会造成等待，这与传输层无关。",,
+java-virtual-threads,Java 虚拟线程和平台线程有什么区别，虚拟线程如何挂载到载体线程？,虚拟线程（Virtual Thread）与平台线程（Platform Thread）的核心区别在于：平台线程是 1:1 映射到操作系统线程、由 OS 调度器调度的线程；虚拟线程是 JVM 管理的 Java 实体，采用 M:N 调度，由 JDK 自己的调度器（一个 FIFO 模式的工作窃取 ForkJoinPool）把大量虚拟线程分配到少量平台线程上执行，这些平台线程称为载体线程（carrier）。虚拟线程在阻塞 I/O 时会从载体上卸载（unmount），释放载体给其他虚拟线程使用，因此创建和阻塞虚拟线程都很廉价，适合 one-thread-per-task 模型。挂载过程：虚拟线程本质是一个 continuation（活动 Java 栈帧的快照），当它被调度运行时，JDK 调度器把它分配给一个平台线程，载体线程通过恢复该 continuation 来挂载虚拟线程，然后执行其代码；任务完成或让出（yield/阻塞）时卸载。挂载可能因栈溢出失败并抛出错误；卸载在虚拟线程被 pin 住时无法完成，此时会阻塞底层 OS 线程。,"虚拟线程与平台线程的核心区别在于「谁调度、映射到谁、阻塞时代价多大」。平台线程与 OS 线程一一对应，由操作系统调度；虚拟线程是 JVM 管理的 Java 实体（本质是 continuation，即活跃 Java 栈帧的快照），由 JDK 自己的调度器以 M:N 方式分配到平台线程上执行，这些平台线程再交给 OS 调度。因此虚拟线程适合 one-thread-per-task 的高并发模型，可以创建数量巨大的线程，而平台线程数量受 OS 线程限制。阻塞行为也不同：虚拟线程执行阻塞 I/O 时，Java 运行时会把该调用转为非阻塞、挂起（卸载）该虚拟线程，其载体线程随即被释放去运行其他虚拟线程；平台线程阻塞则一直占用其 OS 线程。
+
+挂载机制：JDK 调度器把就绪的虚拟线程分配给一个平台线程执行，这个平台线程称为载体（carrier），该动作即「挂载」（mounting）；载体必须是平台线程。在实现上，VirtualThread.runContinuation() 先做状态 CAS（STARTED/UNPARKED/UNBLOCKED/YIELDED → RUNNING），然后调用 mount()，在 try 中执行 cont.run()（恢复该虚拟线程的 continuation 在当前载体线程上运行），finally 中调用 unmount()，若 continuation 已完成则 afterDone()，否则 afterYield()。当虚拟线程遇到阻塞 I/O 时，JVM 将其转为非阻塞调用、卸载该虚拟线程并在同一载体线程上挂载另一个虚拟线程；I/O 完成后原虚拟线程重新变为可运行，可能被重新挂载（不保证是同一载体线程）。卸载可能因 pinning 失败（此时不卸载而阻塞底层 OS 线程），挂载可能因栈溢出失败并抛出错误。
+
+调度器方面：JDK 的虚拟线程调度器是一个以 FIFO 模式运行的工作窃取 ForkJoinPool，其并行度即用于调度虚拟线程的平台线程数，默认等于可用处理器数，可通过系统属性 jdk.virtualThreadScheduler.parallelism 调整；它与并行流所用的 common pool（LIFO 模式）是分开的。",,
+jwt-structure,JWT 的三段结构是什么，签名和加密有什么区别？,"JWT 的紧凑序列化形式由三段组成，以点号（.）分隔：header.payload.signature，即 base64url(json(header)).base64url(json(claims)).base64url(signature)。
+
+① Header（受保护头，Protected Header）：一个 JSON 对象，说明令牌类型（typ，IANA 媒体类型）以及保护令牌所用的密码算法（alg）等参数。
+② Payload（载荷/声明 Claims）：被保护的消息内容，通常是一组关于主体的声明（claims），即 JWT Claims Set。
+③ Signature（签名）：对 Base64URL 编码后的 header 与 payload，使用密钥按 header 指定的算法生成的数字签名或 MAC（例如 HMAC SHA256），用于验证发送者身份并检测消息是否被篡改；修改 JWT 的任何部分都会使签名失效，令牌会被服务器拒绝。
+
+签名与加密的区别：按 RFC 7519，JWT 的声明集可被编码为 JWS 和/或 JWE 结构。若 JOSE Header 指示 JWS，则 JWT 表示为 JWS，声明被数字签名或 MAC 保护（JWT Claims Set 即 JWS Payload），提供完整性与来源认证，但不提供保密性——payload 仅做 base64url 编码，内容可读。若 JOSE Header 指示 JWE，则 JWT 表示为 JWE，声明被加密（JWT Claims Set 即 JWE 加密的明文），提供机密性，使内容不可读。两者可以组合使用（例如先签名再加密）。",JWT 的三段结构（JWS 紧凑序列化）为：Base64URL(header) . Base64URL(payload/claims) . signature，即头部、载荷（声明集）、签名三部分，用点号分隔。头部（JOSE Header）描述令牌类型与所用密码算法等参数；载荷是 JWT Claims Set（关于主体的声明）；签名是对“受保护的头部 + 载荷”做的数字签名或 MAC。签名与加密的区别：签名（JWS）只保证完整性与来源真实性，内容仍是明文可读，任何人可解码查看但不能篡改；加密（JWE）则把声明集作为明文加密，内容对未持有密钥者不可读。RFC 7519 明确：若 JOSE Header 指示 JWS，则声明被数字签名或 MAC；若指示 JWE，则声明被加密，JWT Claims Set 即 JWE 加密的明文。,,
+k8s-probes,Kubernetes 的启动、就绪和存活探针分别有什么用途，失败后会发生什么？,Kubernetes 的 kubelet 会周期性对容器执行三类探针，并根据结果重启不健康的容器或把未就绪的容器从流量中摘除。启动探针（startupProbe）只用于判断容器内应用是否已完成启动：配置了启动探针后，在它成功之前 kubelet 不会执行存活探针和就绪探针，从而给慢启动应用留出初始化时间；如果启动探针在 failureThreshold 内始终未成功，kubelet 会杀死容器，容器按 Pod 的 restartPolicy 处理（通常被重启，可能进入 CrashLoopBackOff）。就绪探针（readinessProbe）用于判断容器是否已准备好接收流量，未就绪的 Pod 会从 Service 的负载均衡后端中移除（Ready 条件为 false），但容器不会被重启，问题恢复后会自动重新加入。存活探针（livenessProbe）用于检测应用是否仍在正常运行（例如死锁导致进程存活但无响应），失败时 kubelet 会杀死并重启容器，从而在存在缺陷时提高可用性。实践中建议就绪与存活探针相互独立、超时设置不同，避免依赖故障导致存活探针误杀 Pod；若启动时间可预测，可用带 initialDelaySeconds 的存活/就绪探针替代启动探针。,"Kubernetes 的 kubelet 会周期性对容器执行探针（在容器内执行代码或发起网络请求），并依据结果重启不健康容器或停止向未就绪容器发送流量。三类探针用途与失败后果如下：
+
+1. 启动探针（startup probe）：验证容器内应用是否已启动完成。配置后，在启动探针成功之前 kubelet 不会执行存活或就绪探针，从而给应用留出初始化时间；它只在启动阶段执行，不同于周期性运行的存活/就绪探针。失败时 kubelet 会杀死容器，容器按 restartPolicy 处理（与存活探针失败类似）；若启动始终不成功，容器会反复重启并进入 CrashLoopBackOff（重启按指数退避）。可通过 failureThreshold × periodSeconds 设定最长启动容忍时间。适用于启动时间不可预测或初始化周期长的应用；若启动时间已知（如 10 秒），可改用带 initialDelaySeconds 的存活/就绪探针。
+
+2. 存活探针（liveness probe）：检测应用是否出现故障或进程是否正常运行，可发现进程仍在但应用无响应的死锁等情况。失败时 kubelet 会杀死并重启该容器，以提升应用可用性。
+
+3. 就绪探针（readiness probe）：判断容器是否已准备好接收流量。未就绪时 Kubernetes 会停止向该容器发送流量（将其从 Service 负载均衡后端移除），但不会重启它。
+
+总体而言，探针是 kubelet 周期性对容器执行的诊断，Kubernetes 依据结果重启不健康容器或停止向未就绪容器发送流量。",,
+k8s-service-ingress,Kubernetes Service 和 Ingress 有什么区别，分别处理哪层流量？,"Kubernetes Service 与 Ingress 是两类不同的 API 对象，核心区别在于抽象层次与流量处理层级。
+
+**Service：L4 的端点抽象与暴露**
+Service 是用于在网络上暴露一组 Pod 的抽象，它定义了一组逻辑端点（通常是 Pod）以及访问这些端点的策略，从而实现前端客户端与后端 Pod 集合变化之间的解耦——后端 Pod 会不断变化，但客户端无需感知。Service 通过 selector（或手动构造的 Endpoints/EndpointSlice）确定后端端点，并基于稳定的虚拟 IP 加端口把请求负载均衡到这些端点，属于基于 IP+端口的转发，不做 HTTP 路径/主机名等 L7 解析。其类型包括：ClusterIP（默认，仅集群内部可达）、NodePort（在每个节点上开放静态端口，通过 NodeIP:NodePort 从外部访问）、LoadBalancer（在 NodePort 基础上由云提供商创建外部负载均衡器并分配固定外部 IP）、ExternalName（将服务别名到指定的 externalName）。
+
+**Ingress：L7 的 HTTP/HTTPS 入口与路由**
+Ingress 不是 Service 类型，而是集群的入口点，是一种协议感知的 API 对象，理解 URI、主机名、路径等 Web 概念，用于管理集群内服务的外部访问（通常为 HTTP/HTTPS）。它可按自定义规则把流量映射到不同后端，并提供负载均衡、SSL 终止和基于名称的虚拟主机；它把路由规则集中到单个资源中，从而暴露工作负载的多个组件。Ingress 的实际工作由 Ingress 控制器完成，通常借助某个负载均衡器实现。
+
+**层级分工**
+Service 负责 L4（传输层）的端点抽象与暴露；Ingress 负责 L7（应用层）的 HTTP 路由与入口整合，例如 ingress-nginx 依据主机名和路径把 HTTP 流量路由到不同后端服务。若工作负载使用 HTTP，可选用 Ingress 来控制 Web 流量如何到达该工作负载。
+
+**注意**：Ingress API 已被冻结，Kubernetes 项目推荐改用 Gateway（Gateway API 或其前身 Ingress 用于让集群外客户端访问 Service）。",Kubernetes 中 Service 与 Ingress 是互补的两类对象，而不是替代关系。Service 是集群内的网络抽象：它为一组 Pod 提供稳定的虚拟 IP（ClusterIP）或主机名，并在这些 Pod 之间做负载均衡，使客户端无需感知后端 Pod 的增删和 IP 变化；Service 的 type 决定暴露范围（ClusterIP 仅集群内、NodePort 在每个节点上开静态端口、LoadBalancer 借助云厂商创建外部负载均衡器、ExternalName 做 DNS 别名）。Service 主要工作在 L4（TCP/UDP 端口与 IP 层面），按连接做转发，不理解 HTTP 语义。Ingress 则是集群的 HTTP/HTTPS 入口规则对象，属于 L7：它基于主机名、URI 路径等 Web 概念把外部请求路由到不同的后端 Service，并可提供负载均衡、SSL/TLS 终止和基于名称的虚拟主机。Ingress 本身只是规则声明，必须由 Ingress Controller（通常是一个负载均衡器实现，如 ingress-nginx）实际执行；Ingress 不是一种 Service 类型，而是位于 Service 之前的入口层。因此典型链路是：外部客户端 → Ingress Controller（L7 路由/终止 TLS）→ Service（L4 负载均衡到 Pod）→ Pod。另外需注意，Kubernetes 项目已冻结 Ingress API 并推荐改用 Gateway API，但 Ingress 仍受正式发布 API 的稳定性保证、不会被移除。,,
+kafka-consumer-groups,Kafka 的消费者组如何分配分区，偏移量提交失败会怎样？,分区分配方面：消费者组由集群中某个 broker 担任组协调器（group coordinator），该 broker 由 group.id 哈希到内部 __consumer_offsets 主题的某个分区决定；协调器负责管理成员关系、跟踪心跳，并在成员加入或离开时触发 rebalance，把主题分区按比例重新分配给组内消费者。分配策略由客户端配置 partition.assignment.strategy 指定（有序的 assignor 列表，如 Range/RoundRobin/Sticky/CooperativeSticky）。自 Kafka 4.0 起 KIP-848 新一代重平衡协议 GA，改为服务端计算分配（由 group.consumer.assignors 配置），采用完全增量式设计、不再依赖全局同步屏障，从而缩短重平衡时间；旧协议组称为 Classic 组。偏移量提交方面：消费者把各分区的已消费位置提交给组协调器，协调器将 OffsetCommitRequest 追加写入压缩主题 __consumer_offsets；提交可自动或手动（commitSync/commitAsync）进行。若提交失败（例如协调器迁移），消费者需要重新发现协调器后再提交或拉取偏移量；由于提交未成功，重启后消费会从最后一次成功提交的偏移量恢复，导致部分消息被重复处理。,Kafka 消费者组的分区分配由 group coordinator（组协调器）负责：消费者通过设置 group.id 加入组，协调器根据组 ID 的哈希值，把该组映射到内部 __consumer_offsets 主题的某个分区，并选出对应的 broker 作为协调器；当成员加入或离开时，会触发 rebalance（再平衡），把分区按比例重新分配给组内成员。分配策略由 partition.assignment.strategy 配置，客户端按优先级列出可用的 assignor（分配器）；Kafka 4.0 起，KIP-848 的新消费者协议已 GA，分配策略改由服务端 group.consumer.assignors 控制，并采用完全增量式设计，不再依赖全局同步屏障。偏移量方面，消费者会记录每个分区已消费的最大偏移量，并提交给协调器；协调器把 OffsetCommitRequest 追加写入压缩主题 __consumer_offsets，提交可以自动进行，也可以手动调用 commitSync/commitAsync。如果提交失败，已提交的偏移量不会前进，消费者重启或发生 rebalance 后会从旧的已提交位置重新消费，导致重复处理（at-least-once）；如果提交失败后继续处理，则可能重复消费。自动提交默认每 5000ms 提交一次最后成功处理的偏移量，断开连接或 rebalance 也会触发提交。,,
+oauth-pkce,OAuth 2.0 的授权码模式为什么要配合 PKCE，code_verifier 如何工作？,"授权码模式本身依赖“授权码经浏览器前端通道返回、再由客户端在后端通道兑换令牌”的流程，公共客户端（如原生 App、SPA）无法安全保存 client_secret，一旦授权码在重定向过程中被恶意应用截获，攻击者就能直接拿它去令牌端点换取令牌。PKCE（RFC 7636）正是为缓解这种授权码拦截/注入攻击而设计的：它为每一次授权请求生成一个动态的、加密随机的一次性密钥 code_verifier，客户端只把它的变换值 code_challenge 随授权请求发给授权服务器，随后在令牌端点用授权码换令牌时再提交原始 code_verifier，服务器重新计算并与先前收到的 challenge 比对，从而证明兑换令牌的正是最初发起授权请求的那个客户端。攻击者即使截获了授权码，也不知道这个经 TLS 传输、无法被截获的一次性密钥，因此无法完成令牌交换。
+
+code_verifier 的具体工作方式（RFC 7636）：
+1. 生成：客户端为每个授权请求创建一个高熵随机字符串 code_verifier，由 unreserved 字符（[A-Z]/[a-z]/[0-9]/-/./_/~）组成，长度 43–128 个字符；推荐用合适的随机数生成器产生 32 字节随机序列，再做 base64url 编码得到 43 字符的 URL 安全字符串。
+2. 派生 challenge：由 code_verifier 计算 code_challenge，方法有 plain（code_challenge = code_verifier）和 S256（code_challenge = BASE64URL-ENCODE(SHA256(ASCII(code_verifier)))）。
+3. 授权请求：客户端把 code_challenge（及 challenge 方法）随授权请求发送给授权服务器，服务器将其与随后签发的授权码关联保存。
+4. 令牌兑换：客户端在 token 端点提交 grant_type=authorization_code、code、redirect_uri、client_id、可选的 client_secret，以及原始的 code_verifier；服务器按先前记录的方法重新计算并比对（plain 直接比对字符串，S256 则对收到的 verifier 做 SHA256 后 base64url 编码再比对）。
+5. 安全效果：由于 challenge 与授权码绑定，且 verifier 只在后端 TLS 通道中传输，PKCE 同时防止了授权码被截获后的注入与重放，并作为副作用提供 CSRF 防护。
+
+规范层面的要求：RFC 9700 要求公共客户端必须使用 PKCE，机密客户端推荐使用；S256 是当前唯一被认可的 challenge 方法，客户端应使用不会在授权请求中暴露 verifier 的 challenge 方法（即 S256 而非 plain）。","PKCE（Proof Key for Code Exchange，RFC 7636）是授权码模式的增强机制，核心目的是防止授权码被截获或注入后遭他人兑换。原因在于：授权码通过浏览器重定向返回，可能被恶意应用（同一设备上的其他 App、被劫持的自定义 scheme、日志/Referer 泄露等）截获；公共客户端（无法安全保存 client_secret 的原生 App、SPA）在兑换令牌时无法用密钥证明自己是授权请求的发起者，因此攻击者拿到 code 就能兑换。PKCE 让客户端在每次授权请求时生成一次性高熵随机串 code_verifier，只把其变换值 code_challenge 随授权请求发出，兑换令牌时再提交原始 code_verifier，服务器比对两者是否匹配，从而证明“兑换者就是发起授权请求的那个客户端”。攻击者即使截获 code，也不知道 code_verifier，无法完成兑换。RFC 9700 现行最佳实践要求公共客户端必须使用 PKCE，机密客户端推荐使用（同时可缓解授权码注入与 CSRF）。
+
+工作流程：
+1. 客户端为每个授权请求生成 code_verifier：高熵密码学随机串，字符集为 unreserved（A-Z a-z 0-9 - . _ ~），长度 43–128 字符；推荐用 32 字节随机数做 base64url 编码得到 43 字符。
+2. 计算 code_challenge：plain 方式即 code_challenge = code_verifier；S256 方式为 code_challenge = BASE64URL-ENCODE(SHA256(ASCII(code_verifier)))。S256 是推荐/唯一被认可的安全方法，因为 plain 会在授权请求中暴露 verifier。
+3. 授权请求携带 code_challenge 与 code_challenge_method（plain 或 S256），服务器把二者与授权码关联保存。
+4. 客户端在令牌端点用 grant_type=authorization_code、code、redirect_uri、client_id、（可选 client_secret）以及明文 code_verifier 兑换令牌。
+5. 服务器按当初记录的方法校验：plain 时直接比较字符串是否等于 code_challenge；S256 时对收到的 code_verifier 做 SHA256 再 base64url 编码，与保存的 code_challenge 比对，一致才签发令牌。
+
+安全要点：code_verifier 只经 TLS 在令牌端点传输，不出现在前端通道；授权码应一次性使用并由服务器原子校验记录，否则重放仍可能发生。",,
+otel-context,OpenTelemetry 如何传播上下文，将跨服务的请求关联到同一条分布式追踪？,"OpenTelemetry 的跨服务上下文传播建立在 W3C Trace Context 标准之上，核心思路是：只把“关联所需的最小信息”（即 SpanContext）随请求带内传递，接收方据此把新 span 挂到同一 trace 下。
+
+1) 传播什么：OpenTelemetry 的 Span API 以 W3C 的 traceparent 和 tracestate 头为模型；SpanContext 包含 TraceId、SpanId、TraceFlags 和系统特定的 TraceState。只有 SpanContext 部分会随请求传播，span 名称、时间戳、属性、事件、链接、状态、资源等不会被当作 trace context 传输。
+
+2) 怎么传播：传播机制负责在服务/进程之间移动 context 对象，本质是对 context 的序列化与反序列化，通常由 instrumentation 库自动完成。调用方（Service A）在请求中带上 trace ID 与 span ID；被调方（Service B）从 HTTP 头中 extract 出 context 并设为当前上下文，用其中的 trace ID/span ID 创建新 span，并把 Service A 的 span 设为 parent，从而把跨服务请求串成同一条 trace。
+
+3) 标准头的作用：W3C Trace Context 定义了标准 HTTP 头与值格式，为单个 trace/请求提供唯一标识，使多个厂商的 trace 数据可以关联，并提供转发厂商特定数据的机制以避免链路断裂。OpenTelemetry 的 TraceContext propagator 负责传播 traceparent 和 tracestate，以保证 trace 不被中断。
+
+4) 进程内衔接：OpenTelemetry 的 Context 在逻辑关联的执行单元之间携带执行作用域的值，Tracing API 把 span 存入该 Context；创建子 span 时从当前 Context 取父 span，子 span 复制父的 TraceId、把父的 SpanId 记为 ParentSpanId 并生成新的 SpanId，使更深层的操作无需直接传递 span 标识符即可延续链路。","OpenTelemetry 通过“上下文（Context）+ 传播（Propagation）”两层机制把跨服务请求关联到同一条分布式追踪。核心要点：
+
+1. 上下文对象承载关联信息。Context 是一个包含发送方/接收方执行单元信息的对象，用于把一个信号与另一个信号关联起来；当服务 A 调用服务 B 时，A 会把 trace ID 和 span ID 作为上下文的一部分传出去，B 用这些值创建属于同一 trace 的新 span，并把 A 的 span 设为父 span，从而跨服务边界追踪完整请求流。
+
+2. 传播是搬运上下文的机制。Propagation 负责序列化/反序列化上下文对象，把相关信息从一个服务传到另一个服务，通常由 instrumentation 库自动完成。
+
+3. 实际传输的只有 SpanContext。SpanContext 是 Span 中必须被序列化和传播的部分，包含 TraceId、SpanId，以及 TraceFlags 和系统相关的 TraceState。传播只传 SpanContext，span 名称、时间戳、属性、事件、链接、状态、资源、instrumentation scope 都不会作为 trace context 传输。传播是带内（in-band）随请求/消息发送少量关联数据，与带外导出（export）遥测数据是分开的。
+
+4. 线格式基于 W3C Trace Context。OpenTelemetry 的 Span API 建模于 W3C Trace Context 规范定义的 traceparent 和 tracestate 头；TraceContext 传播器会传播 traceparent 和 tracestate 头以保证 trace 不被中断。traceparent 由版本、TraceId、SpanId 和 trace flags 拼接而成（如 .NET 实现中 ""00-""+TraceId+""-""+SpanId+traceFlags）。
+
+5. Propagators API 提供 inject/extract。Propagator 是用于向应用间交换的消息读写上下文数据的对象，借助 Context 为 traces、Baggage 等横切关注点注入和提取数据。传播通常由库特定的请求拦截器与 Propagator 协作实现：拦截器识别入站/出站请求，分别调用 extract 和 inject。Inject 把值写入 carrier（如 HTTP 请求头），需先从 Context 取出 SpanContext/Baggage 等；Extract 从入站 carrier 中取出值。例如 Python 中接收方用 TraceContextTextMapPropagator().extract(carrier={'traceparent': ...}) 提取并设为当前 trace context。
+
+6. 进程内传播。OpenTelemetry Context 在逻辑相关的执行单元之间携带执行域值，Tracing API 把 span 存入该 Context；创建子 span 时从当前 Context 取父 span，子 span 复制父的 TraceId、把父 SpanId 记为 ParentSpanId 并生成新 SpanId，将子上下文设为 current 后，更深层操作可重复此过程而无需显式传递 span 标识符。",,
+parquet-rowgroups,Apache Parquet 怎样利用行组、列块和统计信息减少分析查询的 I/O？,"Parquet 通过“行组—列块—页”的层次化布局，配合文件 footer 中的元数据与统计信息，在多个层面减少分析查询的 I/O。
+
+1) 列裁剪：文件按行组（RowGroup）水平切分，每个行组对每一列恰好包含一个列块（ColumnChunk），列块在文件中连续存放；footer 记录所有列块的起始位置。读取端先读元数据，只定位并顺序读取查询涉及的列块，跳过未引用的列，因此 I/O 单位是列块而非整行，宽表查询只读少量列即可显著减少 I/O。
+
+2) 行组/页裁剪（谓词下推）：footer 中每个列块可选保存 min/max 与 null count 统计信息，读取端在解码前用谓词与统计比较，例如行组 max 小于范围过滤下界时直接跳过整个行组；null count 可帮助判断 IS NULL/IS NOT NULL 类谓词能否跳过。可选的 page index（column index 存每页上下界、offset index 定位页）进一步允许在行组内部跳过数据页，从而只读取可能匹配的行组/页，减少 I/O 与解码开销。
+
+3) 过滤下推 + 延迟物化：先只处理过滤列（如 date_time、location）构建满足条件的行布尔掩码，再用掩码选择性解码其他列（sensor_id、val），避免解码随后会被过滤掉的行；过滤选择性越高收益越大。
+
+需要注意：现有证据未直接覆盖 page 级 min/max 跳过页的具体机制细节，也未涉及字典编码对 I/O 的影响。","Parquet 通过“行组—列块—页”的三级物理布局，加上写在文件尾部的元数据统计信息，让分析查询只读取真正需要的数据，从而显著减少 I/O。具体机制如下：
+
+1) 列式布局与列裁剪：文件由若干行组（RowGroup）组成，每个行组对每一列恰好包含一个列块（ColumnChunk），列块在文件中连续存放；列块再分为页（Page），页是压缩/编码的最小单位。由于列块是 I/O 的单位，查询只读取 SELECT/WHERE 涉及的列，未涉及的列完全不会被读取。
+
+2) 行组级裁剪（row group pruning）：文件 footer 中的元数据为每个行组中的每个列块可选地保存 min/max 值和 null 计数。读取器先读 footer（通常最多两次网络请求：先读尾部长度，再读 footer 本身），把谓词与这些统计信息比较；例如范围过滤的下界高于某行组的最大值时，整个行组被跳过，其数据页不会被解码。
+
+3) 页级裁剪：可选的列索引（ColumnIndex）保存每个数据页的上下界，偏移索引（OffsetIndex）按行号定位页，因此可以在行组内部进一步跳过页；Bloom filter 等结构也可用于等值过滤。
+
+4) 元数据与数据分离：格式显式地把元数据与数据分开，footer 记录所有列块起始位置，读取器先读元数据定位所需列块，再顺序读取，避免扫描无关数据。
+
+5) 代价与权衡：统计信息是可选的，启用后文件更大、读取 footer 更耗时；统计粒度可选（仅列块级 Chunk，或列块级+页级），行组越多则存储的统计越多。元数据大小是 O(行组数 × 列数)，随两者线性增长。",,
+postgres-mvcc,PostgreSQL 的 MVCC 如何让读写并发，为什么仍然需要 VACUUM？,PostgreSQL 的 MVCC 通过“行版本化 + 事务快照”实现读写并发：UPDATE 不原地修改行，而是保留旧版本（dead tuple）并插入新版本；DELETE 只是把行标记为已删除。每行用 xmin（插入该元组的事务 ID）和 xmax（删除该元组的事务 ID）记录版本归属，配合快照判断可见性，因此“读不阻塞写、写不阻塞读”，读操作看到的是语句/事务开始时的数据状态。代价是旧版本不会被立即物理删除，且必须等没有事务还能看到它时才能清理，于是产生死元组膨胀、索引膨胀、统计信息与可见性映射陈旧，以及事务 ID 回卷（wraparound）风险——这些正是 VACUUM 要解决的问题：回收/复用死元组空间、更新统计信息与 visibility map（加速 index-only scan）、推进 relfrozenxid 以防 TXID 回卷。普通 VACUUM 可与正常读写并行（不取排他锁），但空间一般只回收到表内复用而不归还操作系统；VACUUM FULL 能归还空间但需 ACCESS EXCLUSIVE 锁。,PostgreSQL 的 MVCC 通过“行版本化 + 事务快照”实现读写并发：UPDATE 不覆盖原行，而是保留旧版本（dead tuple）并插入新版本；DELETE 只把行标记为 dead tuple，不物理删除。每行用 xmin（插入该元组的事务 ID）和 xmax（删除该元组的事务 ID）记录版本归属，读操作依据快照只读取对其可见的版本，写操作创建新版本，因此“读不阻塞写、写不阻塞读”。快照在 READ COMMITTED 下每条语句开始时获取，在 REPEATABLE READ/SERIALIZABLE 下仅在事务开始时获取，快照记录最高已提交事务号和当前正在执行的事务号。这一机制的代价是产生 dead tuple，且被删除/更新淘汰的元组不会立即物理删除，会一直留在表中直到 VACUUM 回收其空间，所以频繁更新的表必须定期 VACUUM。此外，事务 ID 是 32 位、约 40 亿次事务后回卷，VACUUM 负责冻结足够旧的元组以保护数据不因 xid 回卷而丢失；若未及时 VACUUM，数据库会发出警告并最终拒绝接受命令以避免回卷导致的数据丢失。,,
+prometheus-metrics,Prometheus 的拉取模型如何采集指标，Exporter 和 PromQL 各起什么作用？,Prometheus 采用拉取（pull）模型：Prometheus 服务器按配置的间隔，通过 HTTP 定期主动抓取（scrape）各监控目标暴露的指标端点，而不是由被监控端推送数据。目标可以通过静态配置或服务发现（如 Kubernetes）动态获得；每个目标由独立的抓取循环按 ticker 对齐执行 HTTP GET，抓取到的样本连同时间戳和标签写入本地时序数据库（内存 Head 块 + WAL，再压缩为不可变块）。由于是服务器主动拉取，Prometheus 能明确知道目标是否存活、响应是否缓慢以及每个样本的采集时间；目标消失时以 staleness marker 显式表达“缺失”。短生命周期任务则可通过 Pushgateway 作为中介推送。Exporter 的作用是把本身不直接暴露 Prometheus 指标的系统（如 HAProxy、Linux 系统统计、MySQL、SNMP 设备）的指标转换并以 Prometheus 文本格式在 HTTP 端点（通常是 /metrics）上暴露，供 Prometheus 抓取；它本质上是响应 HTTP 请求的 pull 型导出器，需支持 0.0.4 文本格式，并建议使用官方客户端库。多目标 exporter 模式（如 blackbox、SNMP exporter）则由 Prometheus 在 GET 请求中传入目标与查询配置，exporter 收到请求后再去抓取目标。PromQL 是 Prometheus 的查询语言，用于对已存储的多维时序数据（指标名 + 键值标签）进行检索、过滤、函数运算、操作符计算和聚合，支持即时查询与范围查询，是 Grafana 等仪表盘和告警规则的基础。,"Prometheus 的采集链路可以概括为「目标暴露 → 服务器周期性拉取 → 存储为时间序列 → 用 PromQL 查询分析」，Exporter 负责把指标变成可被拉取的格式，PromQL 负责查询与聚合。
+
+一、拉取模型如何采集指标
+Prometheus 采用基于 HTTP 的拉取（pull）模型：被监控目标（Web 应用、数据库、ML 模型服务端点等）在 HTTP 端点上以简单文本格式暴露当前指标，Prometheus 服务器按可配置的固定间隔周期性抓取（scrape）这些端点，并把指标连同采集时间戳和可选键值对标签一起存为时间序列数据（S2、S5）。目标既可以通过服务发现系统或 Kubernetes 动态发现，也可以通过静态配置指定（S2、S5）。与推送模型相比，拉取模型让服务器始终掌握谁存活、谁响应缓慢以及每个样本的采集时间（S3）；短生命周期任务则可通过 Pushgateway 这一中介网关以推送方式支持（S5）。在实现层面，scrape 组件负责拉取模型，每个目标对应一个按 ticker 对齐的独立 HTTP 客户端抓取循环（S3）。
+
+二、Exporter 的作用
+由于是拉取模型，被监控实体必须以 Prometheus 能发现、访问并拉取的方式发布指标，这一角色由 client libraries、node exporter、服务发现以及各类 exporter 承担（S6）。Exporter 用于把现有系统的指标导出为 Prometheus 可抓取的格式，适用于无法直接用 Prometheus 指标对系统做插桩的场景（如 HAProxy 或 Linux 系统统计）（S4）。对于无法在目标上运行 exporter 的情况（如使用 SNMP 的网络设备、黑盒探测），采用 multi-target exporter 模式：exporter 从 Prometheus 的 GET 请求中获取 target 与查询配置参数，随后自行抓取目标并返回指标，且可查询多个目标（S9）。从 OpenTelemetry 一侧看，Prometheus Exporter 必须是响应 HTTP 请求、以相应格式返回 Prometheus 指标的拉取式导出器，并须支持 0.0.4 版本文本格式（S1）。
+
+三、PromQL 的作用
+PromQL 是 Prometheus 的查询语言，用于对这些指标做即时（on-the-fly）聚合与分析（S2）；它是一种强大的查询语言，可借助函数、运算符和聚合对指标进行检索、操作与分析（S6）。查询通过 HTTP API 的即时查询端点 /api/v1/query 执行，参数包括 query（PromQL 表达式）、time、timeout、limit，返回结果的 resultType 为 matrix、vector、scalar 或 string（S11）。
+
+四、三者关系
+Exporter（及 client library）解决「指标以什么形式、在哪个端点可被拉取」，拉取模型解决「服务器如何按固定间隔采集并带时间戳/标签存储」，PromQL 解决「如何对这些多维时间序列做查询、聚合与分析」（S2、S5、S6）。",,
+python-gil,Python 的 GIL 如何限制多线程并行，为什么 IO 密集型任务仍能受益？,"CPython 的 GIL 是一个全局互斥锁：线程必须先持有它才能执行字节码或操作 Python 对象（引用计数、字典、内存分配器等），因此任意时刻只有一个线程能运行 Python 代码，无论机器有多少核。解释器通过 sys.setswitchinterval() 在字节码指令间定期切换线程来模拟并发，但这只是交替执行而非真正并行；对纯 CPU-bound 的多线程程序，多核无法被有效利用，四个线程计算素数不会比单线程快约四倍。GIL 存在的原因是 CPython 的引用计数等内存管理机制本身不是线程安全的，用一把粗粒度全局锁保护它们使解释器实现更简单、单线程性能更好。
+
+IO 密集型任务仍能受益，关键在于 GIL 会在阻塞式 I/O 调用（如 socket.recv()、file.read()、time.sleep()）前后被释放：当一个线程在等待内核/网络时，其他线程可以获取 GIL 并运行 Python 代码，多个 I/O 等待得以重叠进行。因此 I/O 密集型多线程程序能获得接近线程数的加速（例如四个并发下载相对串行下载约快线程数倍），而 CPU 密集型任务因各线程争抢 GIL 只能轮流执行，几乎无收益。threading 模块的文档也指出线程特别适用于 I/O 密集型任务（文件操作、网络请求），因为这类任务大部分时间在等待外部资源。
+
+此外，CPython 3.13 起提供 free-threading 构建（--disable-gil）可禁用 GIL，实现线程在多核上的真正并行；该构建也可通过 PYTHON_GIL 环境变量或 -X gil 选项在运行时重新启用 GIL，导入未标记支持 free threading 的 C-API 扩展模块时 GIL 也可能被自动启用。",GIL（全局解释器锁）是 CPython 中的一把互斥锁：任何线程必须先持有它，才能执行 Python 字节码或操作 Python 对象，因此同一时刻只有一个线程在运行 Python 代码，多线程无法在多个 CPU 核心上并行执行 CPU 密集型代码。它存在的原因是 CPython 的内存管理（引用计数）以及字典、内存分配器等不是线程安全的，用一把全局锁来保护最简单，也让单线程代码更快。不过，解释器在阻塞式 I/O 调用（如 socket.recv()、file.read()、time.sleep()）前后会释放 GIL，此时其他线程可以获取 GIL 并运行 Python 代码；因此 IO 密集型任务中，线程大部分时间都在等待内核或网络，GIL 处于空闲状态，多线程可以把这些等待时间重叠起来，从而获得接近线程数的加速。相反，纯 CPU 密集型线程会争抢 GIL，只能轮流执行，速度与串行相近，还要额外承担切换开销。从 Python 3.13 起，CPython 提供可选的 free-threading 构建（--disable-gil），可关闭 GIL 实现真正的多核并行。,,
+raft-consensus,Raft 共识算法如何选举领导者并复制日志，为什么多数派是必要的？,Raft 的领导者选举由心跳超时触发：所有服务器启动时为 follower，leader 周期性发送不含日志条目的 AppendEntries 心跳维持权威；follower 在 election timeout 内未收到通信便认为无可用 leader，于是将 current term 加一、转为 candidate、投票给自己并并行发送 RequestVote RPC。candidate 持续该状态直到三种结果之一：获得整个集群多数服务器同任期选票而当选 leader（随后发送心跳）、收到合法 leader 的 RPC 而退回 follower、或一段时间内无胜者（如选票分裂）则该任期无 leader 并进入新任期重新选举；每个服务器在给定任期内最多投一票。日志复制方面，客户端请求由 leader 追加到自己的日志，再通过 AppendEntries RPC 复制给 followers；该 RPC 携带前一条日志的索引与任期、当前任期、新条目的索引与命令，follower 据此做一致性检查（日志匹配特性：索引与任期相同则条目及之前所有条目相同），不匹配则拒绝，leader 递减 nextIndex 重试以修复日志；当条目被复制到多数节点后 leader 视为已提交并应用到状态机，并通知 followers 已提交位置。关于多数派为何必要：证据仅给出 quorum 的定义与规模计算——对大小为 n 的节点集合至少需要 ⌊n/2⌋+1 个成员（如 5 个节点需 3 个），且 Raft 的选举与日志提交都要求达到该多数派；但检索片段未直接给出“为何必要”的完整论证（如任意两个多数派必然相交、从而保证单一领导者与已提交日志不丢失），该部分证据不足，无法在本次回答中展开。,Raft 通过“任期 + 随机化选举超时 + 多数派投票”选举领导者，通过“AppendEntries 一致性检查 + 多数派确认提交”复制日志。多数派（quorum，N/2+1）之所以必要，是因为任意两个多数派必然相交，从而保证同一任期内至多一个领导者、已提交的日志条目不会丢失，并且系统在少数节点故障时仍能继续工作。,,
+redis-persistence,Redis 的 RDB 快照和 AOF 日志各有什么优劣，AOF 重写做什么？,"RDB 与 AOF 是 Redis 的两种持久化方式，各有取舍，实践中常组合使用（混合持久化）。
+
+RDB（Redis Database）：在指定时间间隔对数据集做时间点快照，生成一个非常紧凑的单文件二进制表示，非常适合备份与归档（例如每小时归档一次），也便于快速恢复/重启；缺点是快照是间隔性的，两次快照之间的写入在崩溃时会丢失，且 fork 子进程做快照在大数据集上会带来内存（COW）与延迟开销。
+
+AOF（Append Only File）：把服务器收到的每条写命令追加记录到日志，重启时重放这些命令重建数据集。优点是持久性更好，可配置 fsync 策略（不 fsync / 每秒 / 每次写入），默认每秒 fsync 时性能仍很好，最坏只丢约 1 秒写入；追加写没有寻址问题，断电不易损坏，即使末尾有半条命令也可用 redis-check-aof 修复；日志格式可读、可导出。缺点是文件体积随写入历史增长，恢复时重放较慢。
+
+AOF 重写（BGREWRITEAOF）：因为命令日志的大小与“历史上执行过的所有命令”成正比而非与当前数据量成正比（例如 100 万次 INCR 只描述一个 8 字节值），所以需要定期重写——用能重建当前数据集的最短命令序列（如一条 SET counter 1000000）生成一个更小、更优化的新 AOF。重写是安全的：Redis 继续向旧文件追加，同时由子进程生成新文件，完成后切换并开始向新文件追加；若 BGREWRITEAOF 失败，旧 AOF 不受影响，不会丢数据。重写由 Redis 自动触发（自 2.4 起），也可手动执行；若已有子进程在做持久化（如正在生成 RDB 快照），重写会被排期延后，若已有重写在进行则返回错误。多部分 AOF 机制下，重写产物是 BASE（当前状态快照）+ INCR（重写期间新增命令）两部分，父进程在 fork 前先打开新的 INCR 文件，避免 fork 间隙的命令丢失。","RDB 与 AOF 是 Redis 的两种持久化方式，各有取舍，也可以组合使用。
+
+RDB（快照）的优点：生成的是紧凑的单文件时间点快照，非常适合备份与归档（例如每小时归档一次）。缺点：它只是时间点快照，数据持久性弱于 AOF，故障时丢失的数据量取决于最近一次快照与故障点之间的间隔。
+
+AOF（追加日志）的优点：持久性更强，支持三种 fsync 策略（不 fsync、每秒 fsync、每次查询 fsync）；默认每秒 fsync 时写性能仍然很好，最多只丢失约 1 秒的写入；追加式日志没有寻址问题，断电不易损坏，即使末尾出现半写命令也可用 redis-check-aof 修复；文件过大时可在后台安全地自动重写；日志是易读可解析的操作序列，便于导出。代价是资源消耗更多、恢复时间更长。
+
+两者可以组合为混合持久化（RDB 前导 + 增量 AOF），兼顾持久性与快速重启。
+
+AOF 重写的作用：AOF 的长度与历史操作总量成正比，而不是与数据量成正比（例如一百万条 INCR 只描述一个 8 字节值），因此需要定期把旧日志替换为一份新的 BASE 文件，其中只包含重建当前数据集所需的最短命令序列（如一条 SET counter 1000000）。实现上，父进程先强制 flush 当前 AOF，再打开一个新的增量（INCR）文件，之后才 fork 子进程；父进程继续把新命令写入 INCR 文件，子进程遍历各数据库，按类型用 SET/RPUSH/SADD/ZADD 等变参命令重写当前状态（受 AOF_REWRITE_ITEMS_PER_CMD 限制），并保留过期时间；子进程完成后，BASE 与 INCR 一起替换旧日志。INCR 文件必须在 fork 之前打开，否则 fork 间隙执行的命令会丢失。可用 BGREWRITEAOF 手动触发；若已有子进程在做持久化（如 RDB 快照），重写会被排期延后；若重写已在运行则返回错误；重写失败不会丢数据，旧 AOF 保持不变。Redis 2.4 起也会按增长比例自动触发重写（阈值 3，最大延迟 60 分钟）。",,
+rust-ownership,Rust 的所有权与借用规则如何在编译期约束引用和数据访问？,Rust 在编译期通过两套相互配合的规则约束引用与数据访问：所有权规则决定“谁负责释放、何时释放”，借用规则决定“谁能以何种方式访问”。所有权规则是：每个值有唯一所有者、同一时刻只能有一个所有者、所有者离开作用域时值被自动 drop；这些规则由编译器检查，违反则程序无法编译，且所有权特性不会给运行时带来开销（S2）。借用检查器在 MIR 上执行，强制变量使用前必须初始化、同一值不能移动两次、值被借用时不能移动、可变借用期间不能通过其他路径访问该位置、不可变借用期间不能修改该位置，并借助非词法生命周期（NLL）按控制流图推导生命周期区域（S3）。在引用层面，创建引用称为借用，引用保证在其生命周期内指向某个类型的有效值，且引用默认不可变，只有 &mut 才能修改被借用的值（S8）。生命周期用于确保引用在需要时始终有效，其主要目的是防止悬垂引用（S6、S7）。因此，违反借用规则的代码在编译期即被拒绝，从而在编译期排除了别名与可变性同时存在的情况（S8、S3）。,Rust 在编译期通过“所有权规则 + 借用检查器（borrow checker）+ 生命周期”三层机制约束引用与数据访问。所有权规则规定：每个值有唯一所有者、同一时刻只能有一个所有者、所有者离开作用域时值被自动 drop；违反规则则编译失败，且这些检查不带来运行时开销。借用检查器在 MIR（中级中间表示）上做流敏感分析，强制：变量使用前必须初始化、同一值不能被移动两次、被借用期间不能移动、可变借用期间不能通过其他路径访问该位置、不可变借用期间不能修改该位置等；基于 MIR 的控制流图还实现了非词法生命周期（NLL），使借用在其最后一次使用处结束，而非整个词法作用域。生命周期标注则用于在函数签名等处表达引用之间的有效期关系，编译器据此验证引用不会悬垂（dangling），例如返回引用要求 'a: 'b 这样的 outlives 约束；大多数生命周期可被推断或省略，无法推断时需显式标注。整体上，Rust 的类型检查可视为两阶段：先做流不敏感的传统类型检查，再由借用检查器以流敏感方式强制所有权不变量。,,
+sqlite-wal,SQLite 的 WAL 模式如何改善读写并发，有哪些部署和运行限制？,WAL 模式的核心机制是：提交的修改不覆盖原数据库文件，而是追加到单独的 WAL 文件，读事务继续从原数据库文件读取旧内容，因此读与写可以真正并行，并呈现快照隔离（读事务看到开始时刻的固定快照，期间提交的写对它不可见）。这消除了回滚日志模式下读写互斥的问题，多数场景下性能也更好。但 WAL 并未消除写-写竞争：同一时刻仍只允许一个写事务向 WAL 追加（WAL_WRITE_LOCK 为排他锁），因此写密集负载的写争用依旧存在；官方另有 BEGIN CONCURRENT 扩展可在 wal/wal2 模式下允许多个写事务并发执行、仅在 COMMIT 时串行化并做页级冲突检测。部署限制方面：所有使用该数据库的进程必须在同一台主机上，WAL 不能用于网络文件系统（因为需要共享内存/WAL 索引，且网络文件系统的锁支持不可靠，可能导致损坏和性能骤降）。运行限制方面：WAL 文件会持续增长，需要定期 checkpoint 把帧写回主库；PASSIVE checkpoint 不等待读者/写者，可能无法完成，FULL 模式会阻塞直到没有写者且所有读者都在最新快照上，因此完整 checkpoint 会阻塞读写；此外还存在极罕见的 WAL reset 竞态（多连接跨线程/进程、写与 checkpoint 在极窄时间窗重叠时）。,"SQLite 的 WAL（Write-Ahead Logging）模式自 3.7.0（2010-07-21）起可用，通过 PRAGMA journal_mode=WAL 启用。它改善读写并发的核心机制是：修改不再直接覆盖主数据库文件，而是追加写入独立的 WAL 文件，主数据库文件保持原样，因此读者可以继续从主数据库文件读取旧的、未被改动的快照，同时写者向 WAL 追加内容——读者不阻塞写者、写者也不阻塞读者，读写可以真正并发进行。WAL 模式还提供快照隔离：读事务开始时看到固定的数据库快照，期间提交的写事务对其不可见。提交后的修改在 checkpoint 时从 WAL 回写主数据库。
+
+限制方面：第一，同一时刻仍只允许一个写者，两个写事务不能并发追加到同一 WAL，因此 WAL 对“大量读 + 较短写”的混合负载收益最大，并不消除写密集负载的写竞争。第二，所有使用该数据库的进程必须位于同一台主机上，WAL 无法在网络上工作（官方文档明确表述 ""WAL does not work over a network filesystem""），因为 WAL 索引（-shm 共享内存文件）需要映射到这些进程共享的内核内存中。第三，网络文件系统的锁支持历来不可靠，官方一贯建议不要在联网文件系统上使用 SQLite，否则有数据损坏风险，且性能会大幅下降（锁操作可能慢一个数量级）。第四，WAL 文件会持续增长，需要定期执行完整 checkpoint 来防止其无限膨胀，而完整 checkpoint 会同时阻塞读者和写者。",,
+tcp-handshake,TCP 三次握手为什么需要三个报文，而不是两个？,TCP 需要三次握手，核心原因是：TCP 是全双工协议，双方各自要通告自己的初始序列号（ISN）并确认收到对方的 ISN，这需要「SYN + SYN/ACK + ACK」三个报文才能让双方都完成「我发了、你收到了」的确认。若只用两个报文（SYN + ACK），服务器无法确认客户端已收到自己的 ISN，也无法确认这个连接请求是当前新发起的而非网络中滞留的旧重复 SYN，从而可能为已失效的连接分配资源。第三个 ACK 让客户端确认「这就是我现在要建立的连接」，服务器收到后才进入 ESTABLISHED。,"TCP 需要三个报文而不是两个，根本原因是：TCP 是双向通信的可靠协议，连接建立时双方都必须完成“发送自己的初始序列号（ISN）并收到对方确认”这一对动作，而两次握手无法让双方都完成这一闭环。
+
+具体来说：
+
+1. **双向序列号同步的需要。** TCP 是双向通信，双方各自随机生成一个 ISN 作为起始序列号，因此双方都需要把自己的 ISN 告知对方，并确认对方已收到。三次握手（SYN → SYN-ACK → ACK）中，每一方都既发送了自己的 SYN、又收到了对方的 ACK，即“每个主机都必须发送 SYN 并收到 ACK 才能建立连接”。
+
+2. **两次握手的缺口：服务器无法确认客户端已收到自己的 ISN。** 若只用两次握手，服务器只发出了 SYN-ACK 而未收到确认，因此无法确认客户端已收到服务器的 ISN，也无法确认客户端具备接收能力。第三个 ACK 正是让服务器确认“客户端收到了我的 SYN/ISN”，从而使双方都确认对方既能发送也能接收。
+
+3. **防止过期/重复 SYN 造成错误。** 网络中可能滞留旧的、已过期的 SYN。如果服务器一收到 SYN 就建立连接并分配资源，就会为一个已不存在的旧连接分配资源。第三个 ACK 让客户端确认“这是我此刻要建立的连接”，服务器据此才进入 ESTABLISHED。此外，ISN 机制本身也有助于检测重复 SYN（若两次 SYN 的 ISN 相同，则很可能是重复）。
+
+综上，第三个报文并非多余，它补齐了“服务器确认客户端收到其 ISN”和“确认这是当前要建立的连接”这两个两次握手无法覆盖的环节。",,
+tls13-handshake,TLS 1.3 的握手为什么能实现 1-RTT，它移除了哪些不安全的特性？,TLS 1.3 之所以能做到 1-RTT，核心在于把密钥交换材料提前放进 ClientHello：客户端在第一条消息里就带上 key_share（对服务器可能选用的群做“猜测”并预先算好 (EC)DHE 公钥），服务器收到后即可在同一轮内选定参数、完成密钥协商并返回 ServerHello 及其后的加密握手消息，因此整个握手只需一次往返（1-RTT）。同时 TLS 1.3 大幅精简了算法与特性集合，只保留无已知漏洞的 AEAD 算法，并默认提供前向保密、加密更多握手内容。被移除的不安全/过时特性包括：静态 RSA（及静态 DH）密钥交换（无前向保密，且与 DROWN 等攻击相关）、非 AEAD 的 CBC MAC-then-Encrypt 模式（Vaudenay、Lucky13、POODLE 等漏洞来源）、RC4/SHA1/MD5 等弱原语、压缩、重协商、自定义 FFDHE/DHE 群、RSA PKCS#1v1.5、显式 nonce。注意 RSA 证书仍可使用，但密钥交换必须走 (EC)DHE。,"TLS 1.3 之所以能把完整握手压缩到 1-RTT，核心在于它把密钥交换材料提前到第一个往返里交换，并重构了密码套件协商；同时它删掉了一大批缺乏前向保密或已被证明易受攻击的旧特性。
+
+**1-RTT 的实现方式**
+
+- IETF 明确指出，TLS 1.3 从连接建立握手中省去了整整一个往返，常见情况下新连接在一次往返内完成（S5）。
+- 完整握手（1-RTT 模式）采用签名认证加 (EC)DHE 临时密钥交换：客户端在 ClientHello 中即携带密钥共享，服务器在 ServerHello 中回应自己的密钥共享，双方在第一个往返内就能导出会话密钥（S3）。
+- 密码套件概念被重构：认证与密钥交换机制同记录保护算法（含密钥长度）及哈希分离，并且只保留 AEAD 算法，协商因此简化（S4）。
+- 早期草案的变更记录也把“重做握手以提供 1-RTT 模式”与“移除自定义 DHE 组”并列，说明 1-RTT 依赖于客户端能对服务器支持的组做出合理猜测（S6、S10）。
+- 若使用 PSK 恢复模式，还可进一步做到 0-RTT（S2、S3）。
+
+**被移除的不安全特性**
+
+- 静态 RSA 密钥交换：没有前向保密，攻击者记录流量后一旦拿到 RSA 私钥即可解密历史会话；TLS 1.3 中仍可使用 RSA 证书，但密钥建立必须走 (EC)DHE（S7、S8、S9）。
+- 静态 DH 密钥交换、非 AEAD 密码套件、压缩、自定义 DHE/FFDHE 组（S6、S10）。
+- CBC 的 MAC-then-Encrypt 模式：Vaudenay、Lucky13、POODLE 等漏洞的来源，被 AEAD 取代（S9）。
+- 弱原语如 RC4、SHA1、MD5，以及 RSA PKCS#1v1.5、显式 nonce、重协商（S9）。
+- 总体上，TLS 1.3 只保留没有已知漏洞的算法，并默认提供前向保密、加密更多握手内容以保护参与者身份（S5）。",,
+wasm-memory,WebAssembly 的线性内存如何工作，程序怎样访问由宿主提供的系统功能？,WebAssembly 的线性内存是一块连续的、可变的原始字节数组，由模块内的 load/store 指令按字节地址读写，初始大小固定但可通过 memory.grow 动态增长（以 64KiB 页为单位），越界访问会触发 trap。它不属于宿主进程的地址空间，而是每个实例各自隔离的 Memory 对象，在 JS 中表现为可调整大小的 ArrayBuffer（共享内存则为 SharedArrayBuffer）。运行时通常用 mmap 等虚拟内存机制实现，并配合保护页/边界检查。程序访问宿主功能没有“环境权限”：规范规定 WebAssembly 不提供对运行环境的隐式访问，所有 I/O、资源访问或系统调用只能通过调用嵌入器（宿主）提供并导入到模块中的函数来完成；模块在实例化时按 module/name 对解析导入，宿主通过 import object 提供这些函数（以及内存、表、全局量），模块通过 export 暴露自身接口。因此导入列表就是模块与外界交互的唯一通道，嵌入器可通过控制提供哪些导入来实施安全策略。,"WebAssembly 的线性内存是一段连续、可变的原始字节数组，模块通过 load/store 指令读写其中任意字节地址（包括非对齐地址），整数读写可指定小于值类型的存储宽度；内存创建时有初始大小并可动态增长，越界访问会触发 trap。每个实例可访问的内存被限制在独立的 Memory 对象范围内，因此同一应用中的多个库可各自拥有相互隔离的内存；较新的实现还支持可在 Window 与 Worker 之间通过 postMessage 传递的共享内存，在 JS 中 Memory 实例可视为可调整大小的 ArrayBuffer（共享内存则为 SharedArrayBuffer）。运行时实现上（如 Wasmtime）线性内存通常用 mmap 等机制实现，并可通过保留区、guard 区等配置处理增长与越界。
+
+在访问宿主功能方面，WebAssembly 规范层面不提供任何环境权限（无 ambient authority）：模块没有打开文件或获取宿主内存指针的指令，与外部世界的全部交互都通过实例化时解析的一组具名导入（imports）完成。导入按名称和签名声明，由运行时在实例化时链接到宿主提供的函数；模块必须在加载时声明所有可访问函数及其类型。在浏览器中，Wasm 运行于隔离沙箱，无法直接访问 DOM、网络或平台 API，只能通过导入的宿主函数交互。宿主可在实例化时按导入名做能力检查（例如 Kronos 在 check_gated_imports 中依据 AllowFilesystem/AllowNetworking 标志拒绝或桩化导入），因此实例化是唯一的策略拒绝点。",,

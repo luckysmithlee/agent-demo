@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent 运行面板</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <div class="app">
+    <!-- 左栏：当前任务、Plan、Todo -->
+    <aside class="col col-left">
+      <section class="panel">
+        <h2>当前任务</h2>
+        <div id="task" class="task"></div>
+      </section>
+      <section class="panel panel-grow">
+        <h2>Plan</h2>
+        <ol id="plan" class="list"></ol>
+      </section>
+      <section class="panel panel-grow">
+        <h2>Todo</h2>
+        <ul id="todo" class="list"></ul>
+      </section>
+    </aside>
+
+    <!-- 中栏：聊天 / 输出 -->
+    <main class="col col-middle">
+      <section class="panel panel-grow">
+        <h2>聊天 / 输出</h2>
+        <div id="messages" class="messages"></div>
+      </section>
+      <form id="composer" class="composer">
+        <input id="task-input" placeholder="输入一个新任务，例如：分析活动报名数据并生成复盘报告" autocomplete="off">
+        <button id="btn-start" type="submit" class="btn">开始</button>
+      </form>
+    </main>
+
+    <!-- 右栏：Tool Timeline、Artifacts、Cost -->
+    <aside class="col col-right">
+      <section class="panel panel-grow">
+        <h2>Tool Timeline</h2>
+        <div id="timeline" class="timeline"></div>
+      </section>
+      <section class="panel">
+        <h2>Artifacts</h2>
+        <div id="artifacts" class="artifacts"></div>
+      </section>
+      <section class="panel">
+        <h2>Cost</h2>
+        <div id="cost" class="cost"></div>
+      </section>
+    </aside>
+
+    <!-- 底部：Cancel / Approve / Reject / Edit Action -->
+    <footer class="bar">
+      <div id="approval-panel" class="approval-panel" hidden>
+        <div class="approval-head">
+          <span id="approval-title"></span>
+          <span class="muted">修改参数后批准，工作线程会按修改后的参数执行</span>
+        </div>
+        <textarea id="approval-args" spellcheck="false"></textarea>
+        <div id="approval-error" class="error"></div>
+      </div>
+      <div class="bar-row">
+        <div id="bar-status" class="bar-status"></div>
+        <div class="bar-actions">
+          <button id="btn-edit" class="btn" disabled>Edit Action</button>
+          <button id="btn-reject" class="btn btn-warn" disabled>Reject</button>
+          <button id="btn-approve" class="btn btn-ok" disabled>Approve</button>
+          <button id="btn-cancel" class="btn btn-danger" disabled>Cancel</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>

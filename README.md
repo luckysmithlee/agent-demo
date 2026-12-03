@@ -1,6 +1,6 @@
 # Agent 开发实战
 
-用二十八个 Python 实战练习 Agent 的任务设计、意图路由、上下文组装、工具输出压缩、技术研究、SDK 工具调用、工具包构建、运行时闭环、会话历史管理、记忆存储、偏好应用、RAG 分块、本地检索与 RAG 评测、带文档权限的知识库、Mini Harness 设计、按需文件研究、Memory、RAG 与 Workspace 一体化、Skill 按需加载、MCP Server 基础、协会 MCP Server 开发、OpenAI Agents SDK 编排、LangGraph 状态图与持久化编排、Deep Agents 长任务运行脚手架、Google ADK 2.x 工作流运行时、Microsoft Agent Framework 的 Harness 指令分层与会话执行、双框架技术调研对照、Skill、MCP 与两套运行框架的活动策划实战，以及 Research 和 Writer 的分工与评测。 [参考笔记](https://my.feishu.cn/docx/VytpdGqFGoX0h2xuVPfckjpDnTg)
+用三十三个 Python 实战练习 Agent 的任务设计、意图路由、上下文组装、工具输出压缩、技术研究、SDK 工具调用、工具包构建、运行时闭环、会话历史管理、记忆存储、偏好应用、RAG 分块、本地检索与 RAG 评测、带文档权限的知识库、Mini Harness 设计、按需文件研究、Memory、RAG 与 Workspace 一体化、Skill 按需加载、MCP Server 基础、协会 MCP Server 开发、OpenAI Agents SDK 编排、LangGraph 状态图与持久化编排、Deep Agents 长任务运行脚手架、Google ADK 2.x 工作流运行时、Microsoft Agent Framework 的 Harness 指令分层与会话执行、双框架技术调研对照、Skill、MCP 与两套运行框架的活动策划实战、Research 和 Writer 的分工与评测、单 Agent 与多 Agent 的 AB Test、用 A2A 协议协作的协会比赛情报 Agent 网络、可观察和干预的 Agent 运行面板、两个 Agent 协作与人工审批，以及只读协会语音问答。 [参考笔记](https://my.feishu.cn/docx/VytpdGqFGoX0h2xuVPfckjpDnTg)
 
 | 实战 | 练习内容 | 入口 |
 | --- | --- | --- |
@@ -32,6 +32,11 @@
 | 26 双框架技术调研对照 | 用 OpenAI Agents SDK 和 LangGraph 搜索同一技术主题，输出三条带来源的结论，对照状态、追踪和续跑 | [实战](src/26_framework_comparison/README.md) |
 | 27 Skill → MCP → Agent Framework | 用同一活动策划 Skill 和 MCP 服务对照两套框架，验证资料核对、人工审批、幂等写入和触发指标 | [综合实战](src/27_skill_mcp_agent_framework/README.md) · [对比报告](src/27_skill_mcp_agent_framework/COMPARISON.md) |
 | 28 Research + Writer | Research 交付结构化证据，Writer 仅据此成文，分别评测研究和写作 | [实战与评测](src/28_research_writer_agents/README.md) |
+| 29 单 Agent vs 多 Agent AB Test | 在同一批 30 个任务和同一份证据池上对照单 Agent 与多 Agent，统计成功率、引用准确率、延迟、成本、工具调用和人工偏好，按判定规则决定是否保留复杂度 | [实战与评测](src/29_agent_ab_test/README.md) |
+| 30 协会比赛情报 Agent 网络 | Coordinator 只通过 A2A 协议协调比赛发现与技术准备服务，定义认证、任务 ID、超时、产物大小、重试、取消、版本和链路关联 ID | [实战](src/30_a2a_contest_intel_network/README.md) · [设计](src/30_a2a_contest_intel_network/docs/a2a-network-design.md) |
+| 31 Agent 运行面板 | 用 SSE 事件流驱动三栏控制台，实时显示工具调用，危险工具在审批门上真正暂停，支持 Edit Action、协作式取消和产物下载，刷新页面从头重放事件恢复现场 | [实战](src/31_agent_run_panel/README.md) |
+| 32 本册综合实战 | 用 Research Agent 和 Coordinator Agent 分别练习 Agent-as-Tool 与 Handoff，通过审批界面写入方案，并在同一批 20 个任务上比较单、双 Agent | [综合实战](src/32_two_agent_capstone/README.md) |
+| 33 协会语音问答 Agent | 在本地面板审批录音转写、打断运行并观察工具反馈，用同一会话查询协会活动、场地和制度 | [实战](src/33_association_voice_qa/README.md) |
 
 ## 快速开始
 

@@ -1,0 +1,122 @@
+{
+  "asyncio-taskgroup": {
+    "left": "single",
+    "right": "multi"
+  },
+  "btree-lsm": {
+    "left": "single",
+    "right": "multi"
+  },
+  "cors-preflight": {
+    "left": "multi",
+    "right": "single"
+  },
+  "dns-resolution": {
+    "left": "multi",
+    "right": "single"
+  },
+  "docker-isolation": {
+    "left": "multi",
+    "right": "single"
+  },
+  "git-merge-rebase": {
+    "left": "multi",
+    "right": "single"
+  },
+  "go-scheduler": {
+    "left": "multi",
+    "right": "single"
+  },
+  "graphql-resolution": {
+    "left": "single",
+    "right": "multi"
+  },
+  "grpc-http2": {
+    "left": "single",
+    "right": "multi"
+  },
+  "http-caching": {
+    "left": "multi",
+    "right": "single"
+  },
+  "http2-multiplexing": {
+    "left": "multi",
+    "right": "single"
+  },
+  "http3-hol": {
+    "left": "single",
+    "right": "multi"
+  },
+  "java-virtual-threads": {
+    "left": "single",
+    "right": "multi"
+  },
+  "jwt-structure": {
+    "left": "multi",
+    "right": "single"
+  },
+  "k8s-probes": {
+    "left": "single",
+    "right": "multi"
+  },
+  "k8s-service-ingress": {
+    "left": "multi",
+    "right": "single"
+  },
+  "kafka-consumer-groups": {
+    "left": "multi",
+    "right": "single"
+  },
+  "oauth-pkce": {
+    "left": "multi",
+    "right": "single"
+  },
+  "otel-context": {
+    "left": "multi",
+    "right": "single"
+  },
+  "parquet-rowgroups": {
+    "left": "multi",
+    "right": "single"
+  },
+  "postgres-mvcc": {
+    "left": "single",
+    "right": "multi"
+  },
+  "prometheus-metrics": {
+    "left": "single",
+    "right": "multi"
+  },
+  "python-gil": {
+    "left": "multi",
+    "right": "single"
+  },
+  "raft-consensus": {
+    "left": "multi",
+    "right": "single"
+  },
+  "redis-persistence": {
+    "left": "single",
+    "right": "multi"
+  },
+  "rust-ownership": {
+    "left": "multi",
+    "right": "single"
+  },
+  "sqlite-wal": {
+    "left": "single",
+    "right": "multi"
+  },
+  "tcp-handshake": {
+    "left": "single",
+    "right": "multi"
+  },
+  "tls13-handshake": {
+    "left": "single",
+    "right": "multi"
+  },
+  "wasm-memory": {
+    "left": "single",
+    "right": "multi"
+  }
+}

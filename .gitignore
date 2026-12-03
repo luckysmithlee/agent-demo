@@ -52,3 +52,6 @@ graphify-out/
 # macOS
 .DS_Store
 **/.DS_Store
+
+# uv 锁文件（各 lab 是独立项目，锁文件在本地由 uv 自动生成，只保留根目录那一份）
+src/*/uv.lock
