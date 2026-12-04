@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "association-eval-lab"
+version = "0.1.0"
+description = "协会助手的 50 条离线与真实模型回归评测。"
+requires-python = ">=3.10"
+dependencies = ["association-toolkit", "association-knowledge-lab"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+# run_eval.py 的 --live 分支直接 import agent_common，必须显式声明：
+# 只依赖 technical-research 时它只是传递依赖，05 Lab 一旦不再依赖就会在导入处失败。
+live = ["technical-research", "agent-common"]
+
+[tool.uv.sources]
+agent-common = { path = "../..", editable = true }
+association-toolkit = { path = "../07_association_toolkit", editable = true }
+association-knowledge-lab = { path = "../14_association_knowledge", editable = true }
+technical-research = { path = "../05_technical_research", editable = true }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["evals"]

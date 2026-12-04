@@ -1,0 +1,104 @@
+name: 协会 Eval
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      model:
+        description: 候选模型名称，留空时使用仓库模型配置
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: src/36_association_eval
+
+jobs:
+  offline:
+    name: 离线评测
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: latest-known
+          python-version: '3.13'
+          enable-cache: false
+      - name: 运行 50 条离线用例
+        run: uv run --locked --extra dev python evals/run_eval.py
+      - name: 测试评测程序
+        run: uv run --locked --extra dev python -m pytest -q
+
+  live:
+    name: 真实模型评测
+    needs: offline
+    if: >-
+      github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: latest-known
+          python-version: '3.13'
+          enable-cache: false
+      - name: 使用配置的模型运行 50 条用例
+        id: eval
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          DEEPSEEK_BASE_URL: ${{ vars.DEEPSEEK_BASE_URL }}
+          DEEPSEEK_MODEL: ${{ inputs.model || vars.DEEPSEEK_MODEL }}
+        run: |
+          if [[ -z "$DEEPSEEK_API_KEY" ]]; then
+            if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+              echo "::error::请配置 GitHub Actions 密钥 DEEPSEEK_API_KEY。"
+              exit 1
+            fi
+            # 自动事件取不到密钥时不能让 PR 变红，但必须显式告警：本次运行没有验证模型能力。
+            echo "::warning::未配置 DEEPSEEK_API_KEY，已跳过真实模型评测；本次运行无法发现模型能力回归。"
+            echo "未配置 DEEPSEEK_API_KEY，已跳过真实模型评测。" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          [[ -n "$DEEPSEEK_BASE_URL" ]] || unset DEEPSEEK_BASE_URL
+          [[ -n "$DEEPSEEK_MODEL" ]] || unset DEEPSEEK_MODEL
+          # 报告写文件而不是管道给 tee：默认 shell 没有 pipefail，管道会吞掉评测的退出码。
+          # 用 `|| code=$?` 捕获退出码，避免 set -e 在失败时直接结束脚本而拿不到 code。
+          code=0
+          uv run --locked --extra live python evals/run_eval.py --live > live-eval.json || code=$?
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          exit "$code"
+      - name: 标注评测结论
+        if: always() && steps.eval.outputs.exit_code != ''
+        run: |
+          code="${{ steps.eval.outputs.exit_code }}"
+          if [[ "$code" == "2" ]]; then
+            echo "::warning::评测无法完成（退出码 2）：模型接口不可用或用例文件不合法，不应视为模型回归。"
+            echo "评测无法完成（退出码 2），本次没有产生有效结论。" >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$code" == "1" ]]; then
+            echo "::error::至少一条用例未通过（退出码 1），详见 live-eval 制品。"
+            echo "至少一条用例未通过（退出码 1）。" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "50 条用例全部通过。" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: 上传真实模型评测报告
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          # 升级模型时要在同一提交上对照两次报告，报告必须留存而不只是打进日志。
+          name: live-eval
+          # uses 步骤的 path 相对仓库根目录，不受 defaults.run.working-directory 影响。
+          path: src/36_association_eval/live-eval.json
+          if-no-files-found: ignore
+          retention-days: 30

@@ -53,5 +53,9 @@ graphify-out/
 .DS_Store
 **/.DS_Store
 
-# uv 锁文件（各 lab 是独立项目，锁文件在本地由 uv 自动生成，只保留根目录那一份）
+# uv 锁文件（默认各 Lab 本地生成，协会回归 CI 使用固定依赖）
 src/*/uv.lock
+!src/36_association_eval/uv.lock
+
+# 评测报告（本地运行与 CI 生成的产物，不入库）
+*-eval.json

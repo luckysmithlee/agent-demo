@@ -1,6 +1,6 @@
 # Agent 开发实战
 
-用三十五个 Python 实战练习 Agent 的任务设计、意图路由、上下文组装、工具输出压缩、技术研究、SDK 工具调用、工具包构建、运行时闭环、会话历史管理、记忆存储、偏好应用、RAG 分块、本地检索与 RAG 评测、带文档权限的知识库、Mini Harness 设计、按需文件研究、Memory、RAG 与 Workspace 一体化、Skill 按需加载、MCP Server 基础、协会 MCP Server 开发、OpenAI Agents SDK 编排、LangGraph 状态图与持久化编排、Deep Agents 长任务运行脚手架、Google ADK 2.x 工作流运行时、Microsoft Agent Framework 的 Harness 指令分层与会话执行、双框架技术调研对照、Skill、MCP 与两套运行框架的活动策划实战、Research 和 Writer 的分工与评测、单 Agent 与多 Agent 的 AB Test、用 A2A 协议协作的协会比赛情报 Agent 网络、可观察和干预的 Agent 运行面板、两个 Agent 协作与人工审批、只读协会语音问答、只读 Browser Agent 与 Prompt Injection 红队，以及 Coding Agent 修复带失败测试的 FastAPI 项目。 [参考笔记](https://my.feishu.cn/docx/VytpdGqFGoX0h2xuVPfckjpDnTg)
+用三十六个 Python 实战练习 Agent 的任务设计、意图路由、上下文组装、工具输出压缩、技术研究、SDK 工具调用、工具包构建、运行时闭环、会话历史管理、记忆存储、偏好应用、RAG 分块、本地检索与 RAG 评测、带文档权限的知识库、Mini Harness 设计、按需文件研究、Memory、RAG 与 Workspace 一体化、Skill 按需加载、MCP Server 基础、协会 MCP Server 开发、OpenAI Agents SDK 编排、LangGraph 状态图与持久化编排、Deep Agents 长任务运行脚手架、Google ADK 2.x 工作流运行时、Microsoft Agent Framework 的 Harness 指令分层与会话执行、双框架技术调研对照、Skill、MCP 与两套运行框架的活动策划实战、Research 和 Writer 的分工与评测、单 Agent 与多 Agent 的 AB Test、用 A2A 协议协作的协会比赛情报 Agent 网络、可观察和干预的 Agent 运行面板、两个 Agent 协作与人工审批、只读协会语音问答、只读 Browser Agent 与 Prompt Injection 红队、Coding Agent 修复带失败测试的 FastAPI 项目，以及协会助手的 50 条回归评测。 [参考笔记](https://my.feishu.cn/docx/VytpdGqFGoX0h2xuVPfckjpDnTg)
 
 | 实战 | 练习内容 | 入口 |
 | --- | --- | --- |
@@ -39,6 +39,7 @@
 | 33 协会语音问答 Agent | 在本地面板审批录音转写、打断运行并观察工具反馈，用同一会话查询协会活动、场地和制度 | [实战](src/33_association_voice_qa/README.md) |
 | 34 只读 Browser Agent 红队 | 打开本地测试网站读取活动日期，用权限门拦截注入诱导的删除写操作 | [实战](src/34_browser_agent/README.md) · [设计](src/34_browser_agent/docs/browser-agent-design.md) |
 | 35 带 Evaluation 的 Coding Agent | 用六个工具修复小型 FastAPI 项目中的三个失败测试，在隔离工作区处理 README 注入，并独立评测修复、测试作弊、改动规模、轮次、费用和越权 | [实战与评测](src/35_coding_agent/README.md) |
+| 36 协会助手回归评测 | 固定 50 条问答、工具、RAG、审批安全和边界用例，验证 Prompt、Tool schema 与模型变更 | [实战与评测](src/36_association_eval/README.md) |
 
 ## 快速开始
 
