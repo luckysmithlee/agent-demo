@@ -27,16 +27,26 @@ SEARCH_TOOL = {
 }
 
 
+def effective_model(settings) -> str:
+    """返回实际发给接口的模型名，可能与配置里的名字不同。
+
+    仅为官方端点兼容仓库的旧模型名，自定义网关可以继续定义自己的别名。
+    抽成独立函数，是为了让评测报告能记录真实使用的模型：只读配置会把
+    ``deepseek-v4.1-flash`` 记成实际请求的 ``deepseek-flash``。
+    """
+    model = settings.model
+    if urlsplit(settings.base_url).hostname == "api.deepseek.com" and model == "deepseek-v4.1-flash":
+        return "deepseek-flash"
+    return model
+
+
 def build_completer(*, enable_search: bool = True) -> Callable[[list[dict]], dict]:
     """构造 DeepSeek 单步模型调用，可省略搜索工具以隔离角色权限。"""
     settings = get_settings()
     if not settings.is_configured:
         raise RuntimeError("请在仓库根目录的 .env 中配置 DEEPSEEK_API_KEY")
     client = OpenAI(api_key=settings.api_key, base_url=settings.base_url, timeout=40, max_retries=0)
-    model = settings.model
-    # 仅为官方端点兼容仓库的旧模型名，自定义网关可以继续定义自己的别名。
-    if urlsplit(settings.base_url).hostname == "api.deepseek.com" and model == "deepseek-v4.1-flash":
-        model = "deepseek-flash"
+    model = effective_model(settings)
 
     tool_options = {"tools": [SEARCH_TOOL]} if enable_search else {}
 

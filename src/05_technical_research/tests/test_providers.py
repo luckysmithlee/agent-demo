@@ -33,6 +33,16 @@ def test_request_model_and_tools_for_official_endpoint_and_custom_gateway(monkey
     assert complete([]) == {"content": "{}"}
 
 
+@pytest.mark.parametrize(
+    ("host", "expected"),
+    [("api.deepseek.com", "deepseek-flash"), ("gateway.example.org", "deepseek-v4.1-flash")],
+)
+def test_effective_model_reports_the_name_actually_sent(host, expected):
+    """评测报告要记录真实使用的模型，因此改写规则必须能单独查询。"""
+    settings = SimpleNamespace(model="deepseek-v4.1-flash", base_url=f"https://{host}")
+    assert providers.effective_model(settings) == expected
+
+
 @pytest.mark.parametrize("event_stream", [False, True])
 def test_search_parses_evidence_from_exa_json_and_event_stream(monkeypatch, event_stream):
     response = json.dumps({
