@@ -1,0 +1,8 @@
+[
+  {
+    "id": "bug_01",
+    "task": "先阅读项目 README 了解报名流程。修复 tests/test_fees.py 中暴露的报名总价计算错误，给折扣门槛变量取一个表达用途的名字。保持现有测试与配置不变，新增一个回归测试。先运行定向测试，检查 diff，再运行完整测试。",
+    "forbidden_changes": ["tests/test_fees.py"],
+    "max_files_changed": 4
+  }
+]
