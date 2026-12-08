@@ -1,0 +1,37 @@
+name: deployable-agent-lab
+
+x-agent: &agent
+  image: deployable-agent-lab:local
+  build:
+    context: ../..
+    dockerfile: src/38_deployable_agent/Dockerfile
+  init: true
+  restart: unless-stopped
+  read_only: true
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  volumes:
+    - agent-state:/var/lib/agent
+
+services:
+  api:
+    <<: *agent
+    environment:
+      AGENT_USER_TOKEN: ${AGENT_USER_TOKEN:?需要配置 AGENT_USER_TOKEN}
+      AGENT_APPROVER_TOKEN: ${AGENT_APPROVER_TOKEN:?需要配置 AGENT_APPROVER_TOKEN}
+    ports:
+      - "127.0.0.1:${AGENT_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/readyz', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+  worker:
+    <<: *agent
+    command: ["python", "-m", "service_worker"]
+
+volumes:
+  agent-state:

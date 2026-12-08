@@ -6,7 +6,7 @@
 
 预算按保留字符串的 Python 字符长度之和计算，不含调用方后续添加的分隔符或其他格式，也不等同于模型的 Token 数。
 
-结果包含已用字符数、总预算和收录的片段。`skipped_indices` 记录跳过片段的原始索引，`truncated_indices` 记录收录片段中被截断的原始索引。 [Context Assembler 实战 §3.9](https://my.feishu.cn/docx/VytpdGqFGoX0h2xuVPfckjpDnTg#doxcn8iv2vBxcylh6TEIQLo3OGc)
+结果包含已用字符数、总预算和收录的片段。`skipped_indices` 记录跳过片段的原始索引，`truncated_indices` 记录收录片段中被截断的原始索引。
 
 ## 快速开始
 
@@ -37,7 +37,7 @@ assert context.used_chars == 8
 
 ## 练习：组装一次测试排查的上下文
 
-将稳定规则放进 `instructions`，将当前会话目标放进 `request`。近期会话、按需检索资料和本轮工具结果作为可选片段，按当前任务的重要性排列。本例先限定工具结果的长度，保留错误摘要，随后按总预算收录近期会话和截断后的工具结果。 [上下文四层 §3.4](https://my.feishu.cn/docx/VytpdGqFGoX0h2xuVPfckjpDnTg#doxcnHWq52AzzfygN2bQlSDua7N)
+将稳定规则放进 `instructions`，将当前会话目标放进 `request`。近期会话、按需检索资料和本轮工具结果作为可选片段，按当前任务的重要性排列。本例先限定工具结果的长度，保留错误摘要，随后按总预算收录近期会话和截断后的工具结果。
 
 ```python
 from context_assembler import ContextFragment, assemble_context

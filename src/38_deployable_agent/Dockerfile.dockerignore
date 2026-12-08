@@ -1,0 +1,20 @@
+# 构建上下文只包含安装所需的 Lab 文件，排除仓库环境变量和虚拟环境。
+**
+!src/
+!src/07_association_toolkit/
+!src/07_association_toolkit/pyproject.toml
+!src/07_association_toolkit/README.md
+!src/07_association_toolkit/src/
+!src/07_association_toolkit/src/**
+!src/14_association_knowledge/
+!src/14_association_knowledge/pyproject.toml
+!src/14_association_knowledge/README.md
+!src/14_association_knowledge/src/
+!src/14_association_knowledge/src/**
+!src/38_deployable_agent/
+!src/38_deployable_agent/pyproject.toml
+!src/38_deployable_agent/uv.lock
+!src/38_deployable_agent/service_*.py
+**/__pycache__/
+**/*.egg-info/
+**/.env*

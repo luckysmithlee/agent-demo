@@ -1,6 +1,6 @@
 # 工具结果压缩设计
 
-通用文本用 `compress_tool_result` 控制字符数。测试日志用 `compact_test_output` 保留失败线索，即使关键行出现在很长的输出中间。 [Tool Result 压缩实战 §3.10](https://my.feishu.cn/docx/VytpdGqFGoX0h2xuVPfckjpDnTg#doxcn17GsFleChsMu8fxwd6iwJf)
+通用文本用 `compress_tool_result` 控制字符数。测试日志用 `compact_test_output` 保留失败线索，即使关键行出现在很长的输出中间。
 
 ## 通用文本的字符预算
 

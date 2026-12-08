@@ -14,7 +14,7 @@ result = compress_tool_result("工具输出...", max_chars=1000)
 
 ## 练习：保留测试失败证据
 
-测试日志的关键错误可能夹在大量正常输出中。`compact_test_output` 按 stdout、stderr 的顺序扫描，统计含 `FAILED` 或 `ERROR` 的行，保留前 50 条命中行和末尾 80 行。 [Tool Result 压缩实战 §3.10](https://my.feishu.cn/docx/VytpdGqFGoX0h2xuVPfckjpDnTg#doxcn17GsFleChsMu8fxwd6iwJf)
+测试日志的关键错误可能夹在大量正常输出中。`compact_test_output` 按 stdout、stderr 的顺序扫描，统计含 `FAILED` 或 `ERROR` 的行，保留前 50 条命中行和末尾 80 行。
 
 ```python
 from tool_result_compressor import compact_test_output

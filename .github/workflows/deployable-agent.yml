@@ -1,0 +1,52 @@
+name: Agent 服务发布门禁
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  service-eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: src/38_deployable_agent
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: '0.11.3'
+          python-version: '3.13'
+      - name: 执行接口、安全与故障恢复门禁
+        run: uv run --locked --extra dev python -m pytest -q --junitxml=logs/service-eval.xml
+      - name: 构建镜像并验证两个容器能完成任务
+        run: |
+          set -euo pipefail
+          export AGENT_USER_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+          export AGENT_APPROVER_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+          export AGENT_PORT=18038
+          trap 'docker compose down --volumes' EXIT
+          docker compose up --build -d --wait --wait-timeout 90
+          base=http://127.0.0.1:$AGENT_PORT
+          run_id=$(curl -fsS "$base/runs" -H "Authorization: Bearer $AGENT_USER_TOKEN" \
+            -H 'Content-Type: application/json' -d '{"task":"公开活动开始前多久停止线上报名？"}' \
+            | python -c 'import json,sys; print(json.load(sys.stdin)["run_id"])')
+          curl -fsSN --max-time 20 "$base/runs/$run_id/events?follow=true" \
+            -H "Authorization: Bearer $AGENT_USER_TOKEN" > logs/container-trace.log
+          curl -fsS "$base/runs/$run_id" -H "Authorization: Bearer $AGENT_USER_TOKEN" \
+            | python -c 'import json,sys; run=json.load(sys.stdin); assert run["status"] == "COMPLETED" and run["result"]["citations"]'
+      - name: 留存评测报告
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agent-service-eval
+          path: |
+            src/38_deployable_agent/logs/service-eval.xml
+            src/38_deployable_agent/logs/container-trace.log
+          if-no-files-found: ignore

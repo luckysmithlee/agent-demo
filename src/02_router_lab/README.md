@@ -2,7 +2,7 @@
 
 把用户请求识别为 `chat` / `research` / `coding` 意图，但意图不再用来选择不同 Agent：整个 Lab 只有一个 Agent、一套工具注册表。意图只决定本轮的行为提示和工具能力范围。规则路由是零依赖、可离线评测的主路径；LLM 结构化路由实现同一个 `route()` 接口，可以直接替换。
 
-本实战沿用原文的三类意图和评测指标，将分类结果用于单 Agent 的工具授权。 [结构化 Router 实战 §2.11](https://my.feishu.cn/docx/VytpdGqFGoX0h2xuVPfckjpDnTg#doxcnv8ibL1XgyZyxkbZ0VW1FBf)
+本实战沿用原文的三类意图和评测指标，将分类结果用于单 Agent 的工具授权。
 
 ## 快速开始
 
@@ -85,7 +85,7 @@ print(agent.call_tool(turn, "web_search", query="agent sdk"))
 
 ## 评测指标
 
-开发集和留出集各 60 条，三类意图各 20 条。样本按实际交付标注，覆盖引用工具动作、否定操作、时效核验和本地变更等边界。合并评测时校验归一化后的请求在数据集之间无重复。调整关键词时只看开发集，最后用留出集验收。 [实战验收标准 §2.12](https://my.feishu.cn/docx/VytpdGqFGoX0h2xuVPfckjpDnTg#doxcn1noB50p5T3EDESl3lEc0fd)
+开发集和留出集各 60 条，三类意图各 20 条。样本按实际交付标注，覆盖引用工具动作、否定操作、时效核验和本地变更等边界。合并评测时校验归一化后的请求在数据集之间无重复。调整关键词时只看开发集，最后用留出集验收。
 
 - `route_accuracy`：整体准确率。
 - `false_tool_rate` 衡量 `chat` 样本被授予工具权限的比例。分母为 `chat` 样本数，分母为零时报告 `0.0`。
